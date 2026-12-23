@@ -42,6 +42,7 @@ def test_address_and_secret_are_required():
 def test_no_other_host_can_set_the_cookies():
     code = "[settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME]"
     assert value(code) == ["__Host-sessionid", "__Host-csrftoken"]
+    assert value("settings.MESSAGE_STORAGE").endswith("SessionStorage")
     # Browsers want all three of a __Host- cookie, or they drop it.
     for kind in ("SESSION", "CSRF"):
         code = f"[settings.{kind}_COOKIE_SECURE, settings.{kind}_COOKIE_PATH, settings.{kind}_COOKIE_DOMAIN]"
