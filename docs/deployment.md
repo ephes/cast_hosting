@@ -35,6 +35,7 @@ its virtual environment and static files.
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
 | `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
 | `DJANGO_STATIC_ROOT` | `staticfiles/` in the code | Target of `collectstatic`. |
+| `GUESTCACHE` | `true` | Visitors without a login get finished pages from memory, at most 16 MB in each process. With PostgreSQL each process holds one more connection, which must not go through a pooler in transaction mode. `false` switches it off after a restart. |
 | `DJANGO_DEBUG` | `false` | Only for development. |
 | `DJANGO_READ_DOT_ENV_FILE` | `true` | Read `.env` next to `manage.py`; variables of the process win. Set it to `false` when instances share the code. |
 

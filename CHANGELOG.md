@@ -3,8 +3,9 @@
 ## Unreleased
 
 - `packages/wagtail-guestcache` keeps finished pages in memory for visitors who are not logged
-  in. Database triggers (SQLite and PostgreSQL) empty it with every change of the content. No
-  site uses it here yet.
+  in. Database triggers (SQLite and PostgreSQL) empty it with every change of the content.
+  Instances use it unless `GUESTCACHE=false`; `migrate` creates the triggers, and
+  the previous release runs with them.
 - The start page of the CMS leads to the first episode, and a new episode starts with a text
   and a player, because its page has no player without the audio block.
 - Pages of the Bootstrap 5 theme are German on a German site, and the list of episodes has a

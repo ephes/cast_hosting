@@ -18,6 +18,8 @@ os.environ.update(
         "SITE_URL": "https://podcast.example.com",
         "DATA_DIR": _data_dir,
         "DJANGO_LANGUAGE_CODE": "de",
+        # Most tests never commit, and the cache for guests rightly does not see their changes.
+        "GUESTCACHE": "false",
     }
 )
 

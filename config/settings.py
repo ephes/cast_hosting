@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import environ
 from cast import CAST_APPS, CAST_MIDDLEWARE
 from django.core.exceptions import ImproperlyConfigured
+from guestcache.presets import DJANGO_CAST
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -58,6 +59,7 @@ if len(PDCST_LOGIN_PUBLIC_KEY) not in {0, 32}:
 # ----------------------------------------------------------------------------
 INSTALLED_APPS = [
     "hosting",
+    "guestcache",  # also when it is switched off, see GUESTCACHE
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -76,9 +78,11 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Before everything that looks at the visitor.
+    "guestcache.middleware.GuestCache",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
+    "guestcache.csrf.GuestCsrf",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -102,6 +106,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "cast.context_processors.site_template_base_dir",
+                "guestcache.csrf.no_token",
             ],
         },
     },
@@ -154,6 +159,21 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 10_000},
     },
 }
+# PAGES FOR GUESTS FROM MEMORY
+# ----------------------------------------------------------------------------
+# Off, the site works as without the package. The app stays installed: it takes its triggers
+# out of the way when a migration rebuilds a table of SQLite.
+GUESTCACHE = {
+    **DJANGO_CAST,
+    "ENABLED": env.bool("GUESTCACHE", default=True),
+    "MAX_BYTES": 16 * 1024 * 1024,
+    "VIEWS": DJANGO_CAST["VIEWS"] | {"home"},
+}
+if GUESTCACHE["ENABLED"]:
+    # django-cast's own feed cache of five minutes would hand on outdated feeds.
+    CACHES["feeds"] = {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}
+    CACHE_MIDDLEWARE_ALIAS = "feeds"
+
 # The file cache cannot release the reservation of a finished upload; file locks can.
 CAST_MEDIA_UPLOAD_LOCK_DIR = str(DATA_DIR / "upload-locks")
 
@@ -212,6 +232,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"guestcache": {"level": "INFO"}},
 }
 
 # WAGTAIL AND DJANGO-CAST
@@ -242,6 +263,9 @@ REST_FRAMEWORK = {
 }
 
 COMMENTS_APP = "cast.comments"
+if GUESTCACHE["ENABLED"]:
+    # The form holds the time when it was rendered: longer than a page stays in memory (four hours).
+    COMMENTS_TIMEOUT = 24 * 60 * 60
 CAST_COMMENTS_ENABLED = True
 CAST_COMMENTS_EXCLUDE_FIELDS = ("email", "url", "title")
 

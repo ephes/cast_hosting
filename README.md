@@ -33,8 +33,8 @@ The start page of the CMS has buttons for the first two steps (only for superuse
    a title and choose the file under **Podcast audio**. This puts the episode into the feed.
 3. Under **Body** write a short text and choose the same file in the *Audio* block. This
    block is the player on the page.
-4. Publish. The feed is at `/show/feed/podcast/mp3/rss.xml` and is cached for up to
-   five minutes.
+4. Publish. The feed at `/show/feed/podcast/mp3/rss.xml` has the episode at once (with
+   `GUESTCACHE=false` after up to five minutes).
 
 The theme is under **Settings → Template base directory**.
 
