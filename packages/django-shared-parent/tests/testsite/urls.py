@@ -9,7 +9,7 @@ import traceback
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.signing import dumps
-from django.http import HttpRequest, HttpResponse
+from django.http import FileResponse, HttpRequest, HttpResponse
 from django.urls import path
 
 
@@ -23,6 +23,10 @@ def slow(request: HttpRequest) -> HttpResponse:
     return home(request)
 
 
+def audio(request: HttpRequest) -> FileResponse:
+    return FileResponse(open(os.path.join(os.environ["DATA_DIR"], "audio.mp3"), "rb"))
+
+
 def run(request: HttpRequest) -> HttpResponse:
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
@@ -33,4 +37,4 @@ def run(request: HttpRequest) -> HttpResponse:
     return HttpResponse(printed.getvalue())
 
 
-urlpatterns = [path("", home), path("slow/", slow), path("run/", run)]
+urlpatterns = [path("", home), path("slow/", slow), path("audio/", audio), path("run/", run)]

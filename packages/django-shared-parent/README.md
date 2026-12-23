@@ -98,10 +98,18 @@ The environment is that of the template site, with `DJANGO_SETTINGS_MODULE` and 
 - **The parent dies or restarts:** systemd keeps the ports open. Visitors wait until it is warm again.
 - **A site breaks down:** the next visitor starts it again, after two seconds at the earliest. Other sites do not notice.
 
+## Files
+
+A thread only answers the request for a file; the file itself goes out in the background with `sendfile`
+(`sharedparent/files.py`). So a few threads are enough for hundreds of slow listeners, and it is still the project
+that decides who gets which file, as the user of the site. A site with a service of its own gets the same with
+`gunicorn --worker-class sharedparent.files.FileWorker`.
+
 ## Limits
 
 - Settings that connect at import, or packages that start threads at import, do not work with a copied process.
-- An audio file or another long answer keeps a site awake and one of its threads busy, as with gunicorn.
+- An audio file or another long answer keeps a site awake. Files (`FileResponse`) do not keep a thread, see below;
+  other long answers do, as with gunicorn.
 - Whoever still loads something 30 seconds after a site was asked to move, or the parent to restart, is cut off, as
   with gunicorn. Podcast apps go on where they stopped.
 - What a process keeps in memory, for example `wagtail-guestcache`, is gone when the site sleeps.

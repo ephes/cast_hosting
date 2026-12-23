@@ -42,6 +42,25 @@ def test_a_slow_answer_keeps_a_site_awake(make_parent, alice):
     assert alice.get("/slow/?seconds=4").startswith(alice.name)
 
 
+def test_slow_listeners_leave_the_threads_to_others(make_parent, alice):
+    make_parent(alice, options=("--idle=1",))
+    pid = alice.pid()
+    (alice.data / "audio.mp3").write_bytes(os.urandom(1024 * 1024) * 16)
+    os.chmod(alice.data / "audio.mp3", 0o644)
+    listeners = []
+    for _ in range(40):
+        listener = socket.create_connection(("127.0.0.1", alice.port), timeout=8)
+        listener.sendall(f"GET /audio/ HTTP/1.1\r\nHost: {alice.name}.example\r\n\r\n".encode())
+        listeners.append(listener)
+    assert all(listener.recv(15) == b"HTTP/1.1 200 OK" for listener in listeners)
+    assert alice.pid() == pid
+    time.sleep(3)
+    assert alice.pid() == pid  # a listener who takes nothing keeps the site awake
+    for listener in listeners:
+        listener.close()
+    assert wait_until(lambda: not awake(alice))
+
+
 def test_more_sites_than_may_be_awake(make_parent):
     """Everybody gets an answer; who was quiet for the longest time makes room."""
     sites = [Site(f"site{number}", PORT + 10 + number) for number in range(6)]

@@ -18,6 +18,9 @@
   a new setting that differs between sites needs an entry in `hosting/shared.py`.
 - Sites run with threads, Wagtail's CMS is not made for them. `hosting/threads.py` corrects it; after
   every update of Wagtail `tests/test_threads.py` says which correction can go or no longer works.
+- Audio, documents and static files leave through `sharedparent/files.py`, which builds on the inside of
+  gunicorn's threaded worker: `tests/test_downloads.py` has to pass after every update of gunicorn. Answer
+  with an open file (`FileResponse`), never with a generator that reads it, which would keep a thread.
 - This repository is public: no customer names, host details or secrets in code, tests,
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need

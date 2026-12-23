@@ -137,13 +137,25 @@ standard base64. Without it the address does not exist.
 ## Run it
 
 ```shell
-.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --timeout 600
+.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 4 --timeout 600
 ```
 
-With `MEDIA_STORAGE=local` the app delivers the audio itself, and every listener occupies
-a worker until the file is loaded. Two such listeners would block the site above. Then use
-threads instead: `--worker-class gthread --workers 1 --threads 16`. Sites with many listeners
-belong on `s3` with the first command.
+Start it in the directory of the code: `gunicorn.conf.py` there chooses the worker.
+
+With `MEDIA_STORAGE=local` the app delivers the audio itself. Django only decides who gets which
+file and writes the headers; then the worker (`packages/django-shared-parent`,
+`sharedparent/files.py`) sends it in the background, and the thread is free for the next
+visitor. The same holds for documents and static files. Measured with four threads and
+listeners at 32 KB/s:
+
+| Listeners | gunicorn's `gthread` | this worker |
+|---:|---|---|
+| 4 | no page any more | 1 ms for a page |
+| 900 | – | 2 ms, 130 MB of memory plus 170 MB for the connections |
+
+A process holds at most 1000 connections (`--worker-connections`). Whoever takes nothing for
+ten minutes is cut off; podcast apps go on where they stopped. If the proxy compresses answers,
+leave audio out: it would lose its length and the parts of a file.
 
 Wagtail 8.1 is not made for threads: its editor can show the text of another page when two are
 opened at the same moment. `hosting/threads.py` corrects this and two smaller faults, and
@@ -158,7 +170,7 @@ curl --fail -H "Host: my-podcast.example.com" http://127.0.0.1:8000/health/
 ```
 
 With SQLite every worker or thread keeps its database connection open, so their number has
-to be fixed, as in both commands above. An ASGI server or one that starts threads on demand
+to be fixed, as in the command above. An ASGI server or one that starts threads on demand
 would open more and more connections.
 
 With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`.

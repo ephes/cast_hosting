@@ -8,14 +8,14 @@ from types import SimpleNamespace
 
 from gunicorn.config import Config
 from gunicorn.glogging import Logger
-from gunicorn.workers.gthread import ThreadWorker
 
 from . import state
+from .files import FileWorker
 
 GRACEFUL_SECONDS = 30
 
 
-class SiteWorker(ThreadWorker):
+class SiteWorker(FileWorker):
     """Tells the parent when it was needed last, and ends when nobody has needed it for ``idle`` seconds."""
 
     state: int

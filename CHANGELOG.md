@@ -8,6 +8,10 @@
 - The menu of the CMS shows pages, images, audio and settings. Everything else is below
   "More", nothing is gone.
 - The window for an audio has tabs for searching and uploading.
+- Slow listeners no longer hold up the site. With files on the local disk every download kept one of
+  the few threads until its end; now the server sends files in the background, in a service of its own
+  (`gunicorn.conf.py` chooses the worker, so start gunicorn without `--worker-class`) and under the
+  shared parent. Addresses, byte ranges and access rules are the same.
 - Several people can work in the CMS of a site with threads at the same moment. Until now the
   editor could show, and then save, the text of another page; a draft being saved could let an
   empty required field through. `hosting/threads.py` corrects Wagtail 8.1 for this.

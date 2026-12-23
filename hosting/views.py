@@ -1,6 +1,5 @@
 import posixpath
 import re
-from collections.abc import Iterator
 from typing import BinaryIO
 
 from django.conf import settings
@@ -11,7 +10,6 @@ from django.views.static import serve
 from wagtail.models import Site
 
 BYTE_RANGE = re.compile(r"bytes=(\d*)-(\d*)", re.ASCII)
-CHUNK_SIZE = 64 * 1024
 
 
 @require_safe
@@ -57,14 +55,21 @@ def media(request: HttpRequest, path: str) -> HttpResponseBase:
 
     file = response.file_to_stream
     file.seek(start)
-    response.streaming_content = _read(file, end - start + 1)
+    response.streaming_content = Part(file, end - start + 1)
     response.status_code = 206
     response.headers["Content-Length"] = str(end - start + 1)
     response.headers["Content-Range"] = f"bytes {start}-{end}/{size}"
     return response
 
 
-def _read(file: BinaryIO, length: int) -> Iterator[bytes]:
-    while length > 0 and (chunk := file.read(min(CHUNK_SIZE, length))):
-        length -= len(chunk)
-        yield chunk
+class Part:
+    """The next ``length`` bytes of an open file, still a file for the server, which sends it by itself."""
+
+    def __init__(self, file: BinaryIO, length: int) -> None:
+        self.file, self.left = file, length
+        self.fileno, self.close = file.fileno, file.close
+
+    def read(self, size: int = -1) -> bytes:
+        data = self.file.read(self.left if size < 0 else min(size, self.left))
+        self.left -= len(data)
+        return data
