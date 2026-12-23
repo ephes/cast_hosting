@@ -138,8 +138,14 @@ if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     DATABASES["default"]["OPTIONS"] = {
         "transaction_mode": "IMMEDIATE",
         "timeout": 20,
-        "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+        # FULL, not NORMAL: a power cut would take the last seconds of
+        # confirmed comments. The limit shrinks the WAL file again after a
+        # long read has let it grow.
+        "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA journal_size_limit=67108864;",
     }
+    # Opening costs a millisecond per request, and closing the last connection
+    # removes the WAL file. Safe with a fixed number of WSGI processes or threads.
+    DATABASES["default"]["CONN_MAX_AGE"] = None
 
 CACHES = {
     "default": {

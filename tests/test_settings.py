@@ -41,12 +41,22 @@ def test_address_and_secret_are_required():
 
 def test_sqlite_lets_writers_wait(tmp_path):
     code = """(
-        __import__("django.db").db.connection.cursor().execute("PRAGMA journal_mode").fetchone()[0],
+        [
+            __import__("django.db").db.connection.cursor().execute(f"PRAGMA {name}").fetchone()[0]
+            for name in ("journal_mode", "synchronous", "journal_size_limit")
+        ],
+        settings.DATABASES["default"]["CONN_MAX_AGE"],
         settings.DATABASES["default"]["OPTIONS"]["transaction_mode"],
         settings.DATABASES["default"]["ATOMIC_REQUESTS"],
         settings.DATABASES["default"]["NAME"],
     )"""
-    assert value(code, DATA_DIR=str(tmp_path)) == ["wal", "IMMEDIATE", False, str(tmp_path / "db.sqlite3")]
+    assert value(code, DATA_DIR=str(tmp_path)) == [
+        ["wal", 2, 64 * 1024 * 1024],  # 2 is FULL
+        None,
+        "IMMEDIATE",
+        False,
+        str(tmp_path / "db.sqlite3"),
+    ]
 
 
 def test_login_key():

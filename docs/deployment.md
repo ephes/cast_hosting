@@ -147,6 +147,10 @@ can be read.
 curl --fail -H "Host: my-podcast.example.com" http://127.0.0.1:8000/health/
 ```
 
+With SQLite every worker or thread keeps its database connection open, so their number has
+to be fixed, as in both commands above. An ASGI server or one that starts threads on demand
+would open more and more connections.
+
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
 
 ## Update, change, remove
@@ -154,6 +158,9 @@ To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
 - **New release:** `collectstatic` once, then `migrate` and a restart for each instance.
 - **New address or language:** change the variable, run `setup_instance` again with the same
   arguments, restart.
+- **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
+  `db.sqlite3-shm`, put the copy in place and start the service again. An old WAL file next
+  to the copy damages it.
 - **Backup:** `DATA_DIR` without `cache`. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database
   (`pg_dump`) and the files under `S3_PREFIX` need a backup of their own.

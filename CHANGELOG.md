@@ -27,4 +27,5 @@
 - Media addresses in feeds are complete, also for files on the local disk, and local audio
   can be played from any position (byte ranges).
 - SQLite runs in WAL mode with `IMMEDIATE` transactions, so concurrent comments wait instead
-  of failing.
+  of failing. Connections stay open, a power cut loses no confirmed comment
+  (`synchronous=FULL`), and the WAL file shrinks again after a long read.
