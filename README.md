@@ -26,7 +26,7 @@ The site is at <http://localhost:8000/>, the CMS at <http://localhost:8000/cms/>
 
 ## Post an episode
 
-The start page of the CMS has buttons for the first two steps.
+The start page of the CMS has buttons for the first two steps (only for superusers).
 
 1. **Upload audio**, also under **Audio → Add audio** in the menu.
 2. **Create episode**, also under **Pages → your podcast → Add child page → Episode**: enter
