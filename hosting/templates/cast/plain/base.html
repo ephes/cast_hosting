@@ -1,6 +1,0 @@
-{% extends "cast/plain/base.html" %}
-{% comment %}django-cast's player is too wide for a phone when an episode is longer than an hour. A phone has no
-use for the button that explains the keyboard shortcuts.{% endcomment %}
-{% block css %}{{ block.super }}
-<style>@media (max-width: 30em) { .cast-player__transport .cast-player__shortcuts-btn { display: none; } }</style>
-{% endblock css %}

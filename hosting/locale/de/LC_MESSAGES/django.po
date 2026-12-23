@@ -9,23 +9,33 @@ msgstr ""
 msgid "A new episode"
 msgstr "Neue Folge"
 
-msgid "Upload the audio file."
-msgstr "Lade die Audiodatei hoch."
+msgid "Create the episode and give it a title."
+msgstr "Lege die Folge an und gib ihr einen Titel."
 
-msgid "Create the episode: title, audio file and a short text. Choose the audio file twice, once at “Podcast audio” for podcast apps and once in the text for the player on your site."
-msgstr "Lege die Folge an: Titel, Audiodatei und ein kurzer Text. Wähle die Audiodatei zweimal, einmal bei „Podcast audio“ für die Podcast-Apps und einmal im Text für den Player auf deiner Seite."
+msgid "At “Podcast audio”, choose “Choose an audio item” and upload your file there. The player on your site and the podcast apps both use it."
+msgstr "Klicke bei „Podcast-Audio“ auf „Audio auswählen“ und lade dort deine Datei hoch. Der Player auf deiner Seite und die Podcast-Apps verwenden sie beide."
 
-msgid "Publish it: the arrow next to “Save draft” opens the menu."
-msgstr "Veröffentliche sie: Der Pfeil neben „Entwurf speichern“ öffnet das Menü."
+msgid "Write a short text and publish."
+msgstr "Schreibe einen kurzen Text und klicke auf „Veröffentlichen“."
 
-msgid "Upload audio"
-msgstr "Audio hochladen"
+msgid "Title, author and description of the podcast"
+msgstr "Titel, Autor und Beschreibung des Podcasts"
+
+msgid "One file is enough. Every app and browser plays MP3."
+msgstr "Eine Datei genügt. MP3 spielen alle Apps und Browser ab."
 
 msgid "Create episode"
 msgstr "Folge anlegen"
 
 msgid "View your site"
 msgstr "Seite ansehen"
+
+# Left in English by django-cast, because other German sites show them to visitors.
+msgid "Just HTML"
+msgstr "Nur HTML"
+
+msgid "Select a theme for this site."
+msgstr "Wähle ein Theme für diese Website."
 
 # Texts of the theme cast-bootstrap5, which has no German ones.
 msgid "Read more"

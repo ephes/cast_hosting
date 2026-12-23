@@ -46,10 +46,8 @@ def episode(setup_instance, site_client, silence):
         "explicit": 2,
         "episode_type": "",
         "comments_enabled": "on",
-        # Without the audio in the body the episode is in the feed, but its page has no player.
-        "body": streamfield(
-            [("overview", streamfield([("paragraph", rich_text("<p>Hallo</p>")), ("audio", audio.pk)]))]
-        ),
+        # The page gets its player from the podcast audio.
+        "body": streamfield([("overview", streamfield([("paragraph", rich_text("<p>Hallo</p>"))]))]),
         "action-publish": "action-publish",
     }
     add_url = f"/cms/pages/add/cast/episode/{podcast.pk}/"
@@ -95,8 +93,46 @@ def test_every_theme_shows_the_podcast_and_the_episode(theme, episode, site_clie
         if theme not in {"vue", "react"}:  # these two load the content in the browser
             assert "Folge 1" in response.content.decode()
             assert ("<cast-audio-player" in response.content.decode()) == (address == "/show/folge-1/")
+            assert '<span class="author">Testfunk</span>' in response.content.decode()
         assert any(t.name.startswith(f"cast/{theme}/") for t in response.templates if t.name)
     assert site_client.get("/show/gibt-es-nicht/").status_code == 404
+
+
+@pytest.mark.parametrize("theme", [slug for slug, _label in get_template_base_dir_choices()])
+def test_themes_name_the_author_of_the_podcast_instead_of_the_login(theme, episode, site_client):
+    TemplateBaseDirectory.objects.update(name=theme)
+    Podcast.objects.update(author="Eva & das Team")  # not "Eva & Das Team"
+    address = f"/api/wagtail/pages/{episode.pk}/?fields=html_detail&render_for_feed=false"
+    text = site_client.get(address).json()["html_detail"]
+    assert "Eva &amp; das Team" in text
+    assert "Redaktion" not in text
+
+
+def test_author_starts_with_the_title(setup_instance):
+    setup_instance()
+    podcast = Podcast.objects.get()
+    assert (podcast.author, podcast.get_latest_revision_as_object().author) == ("Testfunk", "Testfunk")
+
+
+def test_older_instance_gets_an_author_unless_somebody_edited_it(setup_instance):
+    setup_instance()
+    podcast = Podcast.objects.get()
+
+    def forget_author():
+        Podcast.objects.update(author=None)
+        revision = Podcast.objects.get().latest_revision
+        revision.content["author"] = None
+        revision.save()
+
+    forget_author()
+    setup_instance()
+    podcast = Podcast.objects.get()
+    assert (podcast.author, podcast.get_latest_revision_as_object().author) == ("Testfunk", "Testfunk")
+
+    podcast.save_revision()
+    forget_author()
+    setup_instance()
+    assert Podcast.objects.get().author is None
 
 
 def test_start_page_leads_to_the_podcast(setup_instance, site_client):

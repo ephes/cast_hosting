@@ -2,13 +2,13 @@
 <section class="w-panel w-mb-10" aria-labelledby="first-steps">
   <h2 id="first-steps" class="w-h3">{% translate "A new episode" %}</h2>
   <ol>
-    <li>{% translate "Upload the audio file." %}</li>
-    <li>{% translate "Create the episode: title, audio file and a short text. Choose the audio file twice, once at “Podcast audio” for podcast apps and once in the text for the player on your site." %}</li>
-    <li>{% translate "Publish it: the arrow next to “Save draft” opens the menu." %}</li>
+    <li>{% translate "Create the episode and give it a title." %}</li>
+    <li>{% translate "At “Podcast audio”, choose “Choose an audio item” and upload your file there. The player on your site and the podcast apps both use it." %}</li>
+    <li>{% translate "Write a short text and publish." %}</li>
   </ol>
-  <p>
-    <a class="button" href="{{ audio_url }}">{% translate "Upload audio" %}</a>
-    <a class="button button-secondary" href="{{ episode_url }}">{% translate "Create episode" %}</a>
-    <a class="button button-secondary" href="{{ podcast.full_url }}">{% translate "View your site" %}</a>
-  </p>
+  <div style="display: flex; flex-wrap: wrap; gap: .75rem">
+    <span><a class="button" href="{{ episode_url }}">{% translate "Create episode" %}</a></span>
+    <span><a class="button button-secondary" href="{{ podcast_url }}">{% translate "Title, author and description of the podcast" %}</a></span>
+    <span><a class="button button-secondary" href="{{ podcast.full_url }}">{% translate "View your site" %}</a></span>
+  </div>
 </section>

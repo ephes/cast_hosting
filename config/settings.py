@@ -102,8 +102,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "APP_DIRS": True,
         "OPTIONS": {
+            "loaders": [("django.template.loaders.cached.Loader", ["hosting.themes.Loader"])],
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
@@ -261,6 +261,7 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 # django-cast's own player; the alternative loads files from another host.
 CAST_AUDIO_PLAYER = "custom"
+CAST_AUDIO_PLAYER_COMPACT_ON_PHONES = True
 CSRF_FAILURE_VIEW = "cast.views.defaults.csrf_failure"
 
 REST_FRAMEWORK = {

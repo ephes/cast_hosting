@@ -36,6 +36,7 @@ from podcast_feed_reader import Episode as FeedEpisode
 from podcast_feed_reader import Feed, FeedError, download, read_feed
 from wagtail.images import get_image_model
 
+from .episodes import PLAYER_ID
 from .show_notes import clean_html, split_notes
 
 logger = logging.getLogger(__name__)
@@ -200,7 +201,6 @@ def _fill_texts(podcast: Podcast, feed: Feed) -> None:
     values = {
         "subtitle": feed.subtitle[:255],
         "description": clean_html(feed.description),
-        "author": feed.author[:255],
         "email": _valid_email(feed.email),
         "itunes_categories": categories if len(categories) <= 512 else "",
         "itunes_type": feed.type,
@@ -208,6 +208,7 @@ def _fill_texts(podcast: Podcast, feed: Feed) -> None:
     for name, value in values.items():
         if value and not getattr(podcast, name):
             setattr(podcast, name, value)
+    podcast.author = feed.author[:255] or podcast.author  # setup_instance put the title there
     podcast.explicit = EXPLICIT.get(feed.explicit, EXPLICIT["no"])
 
 
@@ -365,7 +366,7 @@ def _body(notes: str, audio: Audio) -> list[dict]:
     """The notes and the audio: without a block in the text the page has no player."""
     overview, detail = split_notes(notes)
     blocks = [_block("paragraph", overview)] if overview else []
-    body = [_block("overview", [*blocks, _block("audio", audio.pk)])]
+    body = [_block("overview", [*blocks, {"type": "audio", "value": audio.pk, "id": PLAYER_ID}])]
     if detail:
         body.append(_block("detail", [_block("paragraph", detail)]))
     return body

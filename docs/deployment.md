@@ -64,6 +64,8 @@ everything is created or nothing.
 
 - `--theme` is one of `bootstrap5`, `vue`, `react`, `bootstrap4`, `plain`.
 - The language comes from `DJANGO_LANGUAGE_CODE`.
+- The title is also the author of the podcast at first. The feed and the pages show this
+  name; it can be changed on the podcast page.
 - The password is read from standard input and never printed. It needs at least twelve
   characters. Without `--password-stdin` the account cannot log in with a password; a
   later run with `--password-stdin` sets one, as long as nobody has logged in.
@@ -71,7 +73,8 @@ everything is created or nothing.
 
 The command can run again at any time, for example in every deploy. It then only copies
 the address and the language to the database. Title, theme and pages stay as the customer left them, a
-chosen password is kept, and there is never a second account.
+chosen password is kept, and there is never a second account. A podcast from before there
+was an author gets its title as the author if nobody has edited the page yet.
 
 ## Move a podcast here
 

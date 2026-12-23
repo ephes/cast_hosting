@@ -4,15 +4,23 @@
 
 - With https the session and CSRF cookies have `__Host-` names: another site below the same
   domain can no longer plant cookies that sign the editor out. Everybody signs in once more.
+- Pages show the author of the podcast instead of the login of the account. A new podcast
+  starts with its title as the author, an imported one with the author of its feed.
+- The audio of an episode is chosen only once, in a window that also uploads it. The player
+  on the page follows this choice.
+- "Publish" is the visible button of the editor, and new episodes are not marked as explicit
+  unless the podcast is.
+- The CMS of a German site is German, with the texts from django-cast. Its migration `0104`
+  changes no data.
 - `packages/wagtail-guestcache` keeps finished pages in memory for visitors who are not logged
   in. Database triggers (SQLite and PostgreSQL) empty it with every change of the content.
   Instances use it unless `GUESTCACHE=false`; `migrate` creates the triggers, and
   the previous release runs with them.
-- The start page of the CMS leads to the first episode, and a new episode starts with a text
-  and a player, because its page has no player without the audio block.
+- The start page of the CMS leads to the first episode.
 - Pages of the Bootstrap 5 theme are German on a German site, and the list of episodes has a
   title in the browser.
-- The player fits on a phone also for episodes that are longer than an hour.
+- The player fits on a phone also for episodes that are longer than an hour, from 320 pixels
+  on (`CAST_AUDIO_PLAYER_COMPACT_ON_PHONES` of django-cast).
 - `import_feed` counts the episodes of an earlier run in its progress and writes the audio to
   the local disk only once.
 - `import_feed` moves a podcast here from the feed of its old host, with audio, cover and

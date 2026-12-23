@@ -17,6 +17,7 @@ from wagtail.coreutils import get_supported_content_language_variant
 from wagtail.models import Locale, Page, Site
 
 PODCAST_SLUG = "show"
+NOT_EXPLICIT = 2  # django-cast starts with yes
 
 
 class Command(BaseCommand):
@@ -89,6 +90,12 @@ class Command(BaseCommand):
         """Replace Wagtail's welcome page by a start page that leads to the podcast."""
         podcast = Podcast.objects.first()
         if podcast is not None:
+            if podcast.author is None and podcast.revisions.count() == 1:
+                # Set up before there was an author, and never edited since.
+                podcast.author = podcast.title
+                podcast.latest_revision.content["author"] = podcast.author
+                podcast.latest_revision.save(update_fields=["content"])
+                podcast.save(update_fields=["author"])
             self.stdout.write(f"Podcast already there, not changed: {podcast.title}")
             return podcast
 
@@ -96,7 +103,7 @@ class Command(BaseCommand):
         welcome_page = site.root_page
         start_page = HomePage(title=title, slug="start", owner=editor)
         Page.get_first_root_node().add_child(instance=start_page)
-        podcast = Podcast(title=title, slug=PODCAST_SLUG, owner=editor)
+        podcast = Podcast(title=title, slug=PODCAST_SLUG, owner=editor, author=title, explicit=NOT_EXPLICIT)
         start_page.add_child(instance=podcast)
         podcast.save_revision(user=editor).publish()
         start_page.alias_for_page = podcast

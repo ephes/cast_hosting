@@ -26,15 +26,19 @@ The site is at <http://localhost:8000/>, the CMS at <http://localhost:8000/cms/>
 
 ## Post an episode
 
-The start page of the CMS has buttons for the first two steps (only for superusers).
+The start page of the CMS explains the steps (only for superusers).
 
-1. **Upload audio**, also under **Audio → Add audio** in the menu.
-2. **Create episode**, also under **Pages → your podcast → Add child page → Episode**: enter
-   a title and choose the file under **Podcast audio**. This puts the episode into the feed.
-3. Under **Body** write a short text and choose the same file in the *Audio* block. This
-   block is the player on the page.
-4. Publish. The feed at `/show/feed/podcast/mp3/rss.xml` has the episode at once (with
+1. **Create episode**, also under **Pages → your podcast → Add child page → Episode**, and
+   enter a title.
+2. **Podcast audio → Choose an audio item**: upload the file in this window, or choose one
+   that is there. The feed and the player on the page both use it; the player follows when
+   you choose another audio.
+3. Write a short text under **Body**.
+4. **Publish**. The feed at `/show/feed/podcast/mp3/rss.xml` has the episode at once (with
    `GUESTCACHE=false` after up to five minutes).
+
+The name next to the date is the **Author** of the podcast page, or its title when the field
+is empty.
 
 The theme is under **Settings → Template base directory**.
 

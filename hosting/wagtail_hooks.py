@@ -3,12 +3,12 @@
 from collections.abc import Mapping
 from typing import Any
 
-from cast.models import Episode, Podcast
+from cast.models import Podcast
 from django.http import HttpRequest
 from django.urls import reverse
 from wagtail import hooks
+from wagtail.admin.action_menu import ActionMenuItem
 from wagtail.admin.ui.components import Component
-from wagtail.signals import init_new_page
 
 
 class FirstStepsPanel(Component):
@@ -24,7 +24,7 @@ class FirstStepsPanel(Component):
     def get_context_data(self, parent_context: Mapping[str, Any]) -> dict[str, Any]:
         return {
             "podcast": self.podcast,
-            "audio_url": reverse("castaudio:add"),
+            "podcast_url": reverse("wagtailadmin_pages:edit", args=[self.podcast.pk]),
             "episode_url": reverse("wagtailadmin_pages:add", args=["cast", "episode", self.podcast.pk]),
         }
 
@@ -36,10 +36,7 @@ def add_first_steps(request: HttpRequest, panels: list[Component]) -> None:
         panels.append(FirstStepsPanel(podcast))
 
 
-def fill_new_episode(sender: Any, page: Any, **kwargs: Any) -> None:
-    """A new episode starts with a text and a player, because its page has no player without the audio block."""
-    if isinstance(page, Episode) and not page.body:
-        page.body = [("overview", [("paragraph", ""), ("audio", None)])]
-
-
-init_new_page.connect(fill_new_episode)
+@hooks.register("construct_page_action_menu")
+def publish_first(menu_items: list[ActionMenuItem], request: HttpRequest, context: dict[str, Any]) -> None:
+    """Make "Publish" the visible button; saving a draft moves to the menu behind the arrow."""
+    menu_items.sort(key=lambda item: item.name != "action-publish")
