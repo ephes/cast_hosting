@@ -118,7 +118,11 @@ class FileWorker(ThreadWorker):
             and (download := Download.of(body.filelike, int(length)))
         ):
             # The request ends here, with its database connection and all; the download has the file for itself.
-            body.close()
+            try:
+                body.close()
+            except BaseException:
+                download.close()
+                raise
             self.answered.download = download
             return ()
         return body

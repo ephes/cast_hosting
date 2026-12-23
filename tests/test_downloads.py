@@ -2,6 +2,7 @@
 
 import http.client
 import os
+import random
 import signal
 import socket
 import subprocess
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
-AUDIO = bytes(range(256)) * 32 * 1024  # 8 MB, more than the buffers of a connection hold
+AUDIO = random.Random(1).randbytes(8 * 1024 * 1024)  # more than the buffers of a connection hold
 THREADS = 2
 
 
