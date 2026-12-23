@@ -1,0 +1,47 @@
+# cast_hosting
+
+The podcast site that every customer of a [django-cast](https://github.com/ephes/django-cast)
+hosting gets: one installation holds exactly one podcast. The code is the same for
+everyone, all differences come from environment variables, and one command sets up
+an empty instance.
+
+- Podcast page, episodes, comments and feeds from django-cast, edited in the Wagtail CMS
+- Themes: Bootstrap 5 (default), Vue, React, Bootstrap 4 and plain HTML
+- SQLite or PostgreSQL, media on the local disk or in an S3 bucket
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/), [just](https://just.systems/) and
+[ffmpeg](https://ffmpeg.org/) (its `ffprobe` reads the length of uploaded audio).
+
+```shell
+cp .env.example .env
+just install
+just manage migrate
+echo "a-long-password" | uv run python manage.py setup_instance --title "My podcast" --username editor --password-stdin
+just dev
+```
+
+The site is at <http://localhost:8000/>, the CMS at <http://localhost:8000/cms/>.
+
+## Post an episode
+
+1. **Audio → Add audio** in the CMS: upload the file.
+2. **Pages → your podcast → Add child page → Episode**: enter a title and choose the
+   file under **Podcast audio**. This puts the episode into the feed.
+3. Under **Body** add an *Overview* with a paragraph and an *Audio* block with the same
+   file. The audio block is the player on the page; the body must not be empty.
+4. Publish. The feed is at `/show/feed/podcast/mp3/rss.xml` and is cached for up to
+   five minutes.
+
+The theme is under **Settings → Template base directory**.
+
+## Run it for customers
+
+[docs/deployment.md](docs/deployment.md) lists all variables and the commands to set
+up, update and move an instance.
+
+## Development
+
+`just check` runs Ruff and the tests. The tests use SQLite in memory; set
+`DATABASE_URL=postgres://…` to run them on a PostgreSQL server.

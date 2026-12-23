@@ -1,0 +1,15 @@
+# Repository guidelines
+
+- One Django project for one podcast per instance. Everything that differs between
+  instances is an environment variable, documented in `docs/deployment.md`.
+- `config/` holds settings and URLs, `hosting/` the little code of its own: the
+  `setup_instance` command, feed addresses for local media and media delivery. Podcast
+  features belong into django-cast, looks into the theme packages.
+- This repository is public: no customer names, host details or secrets in code, tests,
+  docs or commit messages. Test media is generated, never copied from other podcasts.
+- `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need
+  `ffprobe`.
+- django-cast comes from its `develop` branch; `uv.lock` pins the commit. Take a newer one
+  with `uv lock --upgrade-package django-cast`.
+- Trunk-based: work goes to `main` in small commits. Update docs and the `Unreleased`
+  section of `CHANGELOG.md` in the same change.

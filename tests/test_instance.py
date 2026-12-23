@@ -1,0 +1,184 @@
+"""The way of a new customer: set up the instance, post an episode, find it in the feed."""
+
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
+
+import pytest
+from cast.models import Audio, Episode, HomePage, Podcast, TemplateBaseDirectory, get_template_base_dir_choices
+from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site as DjangoSite
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError
+from django.urls import reverse
+from wagtail.models import Locale, Page, Site
+from wagtail.test.utils.form_data import nested_form_data, rich_text, streamfield
+
+from .conftest import PASSWORD
+
+FEED = "/show/feed/podcast/mp3/rss.xml"
+ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
+
+
+@pytest.fixture
+def site_client(client):
+    """A browser behind the proxy of the site."""
+    client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
+    return client
+
+
+@pytest.fixture
+def episode(setup_instance, site_client, silence):
+    """An episode posted through the forms of the CMS."""
+    setup_instance()
+    assert site_client.post("/cms/login/", {"username": "redaktion", "password": PASSWORD}).status_code == 302
+
+    upload = SimpleUploadedFile("folge-1.mp3", silence, content_type="audio/mpeg")
+    response = site_client.post(reverse("castaudio:add"), {"title": "Folge 1", "mp3": upload, "chaptermarks": ""})
+    assert response.status_code == 302, response.context["form"].errors
+    audio = Audio.objects.get()
+
+    podcast = Podcast.objects.get()
+    form = {
+        "title": "Folge 1",
+        "slug": "folge-1",
+        "visible_date": "2026-12-23 12:00",
+        "podcast_audio": audio.pk,
+        "explicit": 2,
+        "episode_type": "",
+        "comments_enabled": "on",
+        # Without the audio in the body the episode is in the feed, but its page has no player.
+        "body": streamfield(
+            [("overview", streamfield([("paragraph", rich_text("<p>Hallo</p>")), ("audio", audio.pk)]))]
+        ),
+        "action-publish": "action-publish",
+    }
+    add_url = f"/cms/pages/add/cast/episode/{podcast.pk}/"
+    formsets = {
+        f"{name}-{field}": value
+        for name in site_client.get(add_url).context["form"].formsets
+        for field, value in (("TOTAL_FORMS", 0), ("INITIAL_FORMS", 0))
+    }
+    response = site_client.post(add_url, {**formsets, **nested_form_data(form)})
+    assert response.status_code == 302, response.context["form"].errors
+    site_client.logout()
+    return Episode.objects.get()
+
+
+def test_posted_episode_is_in_the_feed_with_a_full_audio_address(episode, site_client, silence):
+    response = site_client.get(FEED)
+    assert response.status_code == 200
+    channel = ElementTree.fromstring(response.content).find("channel")
+    assert channel.findtext("title") == "Testfunk"
+    assert channel.findtext("language") == "de"
+    assert channel.findtext("link") == "https://podcast.example.com/show/"
+
+    [item] = channel.findall("item")
+    assert item.findtext("title") == "Folge 1"
+    assert item.findtext("link") == "https://podcast.example.com/show/folge-1/"
+    enclosure = item.find("enclosure").attrib
+    assert enclosure["url"].startswith("https://podcast.example.com/media/")
+    assert (enclosure["type"], enclosure["length"]) == ("audio/mpeg", str(len(silence)))
+
+    # The address leads to the uploaded file.
+    audio = site_client.get(urlsplit(enclosure["url"]).path)
+    assert audio.status_code == 200
+    assert b"".join(audio.streaming_content) == silence
+
+
+@pytest.mark.parametrize("theme", [slug for slug, _label in get_template_base_dir_choices()])
+def test_every_theme_shows_the_podcast_and_the_episode(theme, episode, site_client):
+    TemplateBaseDirectory.objects.update(name=theme)
+
+    for address in ("/show/", "/show/folge-1/"):
+        response = site_client.get(address)
+        assert response.status_code == 200
+        if theme not in {"vue", "react"}:  # these two load the content in the browser
+            assert "Folge 1" in response.content.decode()
+            assert ("<cast-audio-player" in response.content.decode()) == (address == "/show/folge-1/")
+        assert any(t.name.startswith(f"cast/{theme}/") for t in response.templates if t.name)
+    assert site_client.get("/show/gibt-es-nicht/").status_code == 404
+
+
+def test_start_page_leads_to_the_podcast(setup_instance, site_client):
+    setup_instance(theme="vue")
+
+    response = site_client.get("/")
+    assert (response.status_code, response["Location"]) == (302, "/show/")
+    assert TemplateBaseDirectory.objects.get().name == "vue"
+    assert sorted(type(page.specific).__name__ for page in Page.objects.filter(depth__gt=1)) == ["HomePage", "Podcast"]
+
+
+def test_output_leads_to_the_site_without_showing_the_password(setup_instance):
+    out = setup_instance()
+    assert f"Feed: https://podcast.example.com{FEED}" in out
+    assert "CMS: https://podcast.example.com/cms/" in out
+    assert PASSWORD not in out
+
+
+def test_second_run_changes_nothing(setup_instance):
+    setup_instance()
+    podcast = Podcast.objects.get()
+    podcast.title = "Vom Kunden umbenannt"
+    podcast.save()
+    TemplateBaseDirectory.objects.update(name="react")
+    editor = get_user_model().objects.get()
+    editor.set_password("chosen-by-the-customer")
+    editor.save()
+
+    setup_instance()
+
+    assert Podcast.objects.get().title == "Vom Kunden umbenannt"
+    assert HomePage.objects.count() == Site.objects.count() == 1
+    assert TemplateBaseDirectory.objects.get().name == "react"
+    assert get_user_model().objects.get().check_password("chosen-by-the-customer")
+
+
+def test_second_run_does_not_add_another_account(setup_instance):
+    setup_instance()
+    get_user_model().objects.update(username="umbenannt")
+    assert "not created: redaktion" in setup_instance()
+    assert get_user_model().objects.get().username == "umbenannt"
+
+
+def test_account_without_a_password_gets_one_later(setup_instance):
+    assert "no password yet" in setup_instance(password=None)
+    assert not get_user_model().objects.get().has_usable_password()
+    setup_instance()
+    assert get_user_model().objects.get().check_password(PASSWORD)
+
+
+def test_password_login_stays_off_when_the_customer_turned_it_off(setup_instance, site_client):
+    setup_instance()
+    editor = get_user_model().objects.get()
+    site_client.force_login(editor)
+    editor.set_unusable_password()
+    editor.save(update_fields=["password"])
+    setup_instance()
+    assert not get_user_model().objects.get().has_usable_password()
+
+
+def test_new_language_reaches_the_pages(setup_instance, settings):
+    setup_instance()
+    assert Podcast.objects.get().locale.language_code == "de"
+    settings.LANGUAGE_CODE = "en"
+    setup_instance()
+    assert Podcast.objects.get().locale == Locale.get_default()
+
+
+def test_new_address_reaches_the_site_tables(setup_instance, settings):
+    setup_instance()
+    site = Site.objects.get()
+    assert (site.root_url, site.site_name) == ("https://podcast.example.com", "Testfunk")
+
+    settings.SITE_URL = "http://localhost:8000"
+    setup_instance()
+    assert Site.objects.get().root_url == "http://localhost:8000"
+    assert DjangoSite.objects.get(pk=settings.SITE_ID).domain == "localhost:8000"
+
+
+@pytest.mark.parametrize("options", [{"title": ""}, {"username": "not a name"}, {"password": "short"}])
+def test_refused_input_leaves_nothing_behind(setup_instance, options):
+    with pytest.raises(CommandError):
+        setup_instance(**options)
+    assert not get_user_model().objects.exists()
+    assert not Podcast.objects.exists()

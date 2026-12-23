@@ -1,0 +1,46 @@
+[project]
+name = "cast-hosting"
+version = "0.1.0"
+description = "One podcast site per customer, built with django-cast and configured by environment variables."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "cast-bootstrap5",
+    "cast-react",
+    "cast-vue",
+    "django-cast",
+    "django-environ",
+    "django-storages[s3]",
+    "gunicorn>=23",
+    "psycopg[binary]",
+    "wagtail>=8.1.1,<8.2",
+    "whitenoise",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+# django-cast's development branch, as on the other sites; uv.lock pins the commit.
+django-cast = { git = "https://github.com/ephes/django-cast", branch = "develop" }
+# The themes that are not (or not current) on PyPI.
+cast-react = { git = "https://github.com/ephes/cast-react", tag = "v0.0.13" }
+cast-vue = { git = "https://github.com/ephes/cast-vue", tag = "v0.0.30" }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 119
+
+[tool.ruff.lint]
+select = ["B", "DJ", "E", "F", "I", "SIM", "UP"]

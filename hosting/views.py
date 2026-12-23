@@ -1,0 +1,70 @@
+import posixpath
+import re
+from collections.abc import Iterator
+from typing import BinaryIO
+
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http.response import HttpResponseBase
+from django.views.decorators.http import require_safe
+from django.views.static import serve
+from wagtail.models import Site
+
+BYTE_RANGE = re.compile(r"bytes=(\d*)-(\d*)", re.ASCII)
+CHUNK_SIZE = 64 * 1024
+
+
+@require_safe
+def health(request: HttpRequest) -> HttpResponse:
+    """Answer 200 when the site runs and its database can be read."""
+    Site.objects.exists()
+    return HttpResponse("ok", content_type="text/plain", headers={"Cache-Control": "no-store"})
+
+
+@require_safe
+def media(request: HttpRequest, path: str) -> HttpResponseBase:
+    """Serve a locally stored file, also in parts.
+
+    Safari plays audio only from a server that answers byte ranges, and no
+    browser can jump to a position without them. Django does not support them.
+    """
+    if posixpath.normpath(path).lstrip("/").startswith("documents/"):
+        raise Http404  # Wagtail's own view delivers documents, because a collection may be private
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    if not isinstance(response, FileResponse):
+        return response
+    response.headers["Accept-Ranges"] = "bytes"
+
+    wanted = BYTE_RANGE.fullmatch(request.headers.get("Range", ""))
+    if wanted is None or not any(wanted.groups()):
+        return response
+    if request.headers.get("If-Range", response.headers["Last-Modified"]) != response.headers["Last-Modified"]:
+        return response  # the client holds parts of an older file
+
+    size = int(response.headers["Content-Length"])
+    first, last = wanted.groups()
+    if first:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+        if last and int(last) < start:
+            return response  # not a valid range
+    else:
+        start = max(size - int(last), 0)
+        end = size - 1
+    if start > end:
+        response.file_to_stream.close()
+        return HttpResponse(status=416, headers={"Content-Range": f"bytes */{size}"})
+
+    file = response.file_to_stream
+    file.seek(start)
+    response.streaming_content = _read(file, end - start + 1)
+    response.status_code = 206
+    response.headers["Content-Length"] = str(end - start + 1)
+    response.headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    return response
+
+
+def _read(file: BinaryIO, length: int) -> Iterator[bytes]:
+    while length > 0 and (chunk := file.read(min(CHUNK_SIZE, length))):
+        length -= len(chunk)
+        yield chunk

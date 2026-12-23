@@ -1,0 +1,104 @@
+# Deploying an instance
+
+One instance is one podcast: its own Linux user, its own data directory and database,
+and its own process. Instances on a host may share one read-only copy of the code with
+its virtual environment and static files.
+
+## Host requirements
+
+- Python 3.14 or newer and `uv`. The Python that `uv` installs brings a current SQLite;
+  with another Python use SQLite 3.51.3 or newer, because older ones can damage a
+  database in WAL mode.
+- `ffmpeg` with `ffprobe` on the `PATH` of the service. Without it audio uploads are refused.
+- A reverse proxy that ends TLS, redirects http to https, passes the `Host` header on and
+  sets `X-Forwarded-Proto` and `X-Forwarded-For` itself. The app must only listen on the
+  loopback address.
+
+## Variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SITE_URL` | required | Public address without a path, such as `https://my-podcast.example.com`; https only on port 443. Allowed host, CSRF origin, secure cookies, links and media addresses in the feed follow from it. |
+| `DJANGO_SECRET_KEY` | required | Random and different for every instance. |
+| `DATA_DIR` | `data/` in the code | Directory for the database, media, cache and private files. It must exist, belong to the user of the instance and never be shared. |
+| `DATABASE_URL` | `sqlite:///<DATA_DIR>/db.sqlite3` | Or `postgres://user:password@host/name`. |
+| `DJANGO_LANGUAGE_CODE` | `en` | Language of the pages, the CMS and the feed, such as `de`. The Vue and React themes only have English texts. |
+| `DJANGO_TIME_ZONE` | `UTC` | Such as `Europe/Berlin`. |
+| `MEDIA_STORAGE` | `local` | `local` (in `DATA_DIR`, served by the app) or `s3`. |
+| `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | required for `s3` | The files must be publicly readable; the app writes no access rules. This includes documents in private collections. |
+| `S3_PREFIX` | empty | Folder of the instance in a shared bucket. |
+| `S3_ENDPOINT_URL`, `S3_REGION_NAME` | empty | For services other than AWS. |
+| `S3_CUSTOM_DOMAIN` | address of the bucket | Public host of the files, for example a CDN. |
+| `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, password resets and newsletters send nothing. |
+| `DJANGO_DEFAULT_FROM_EMAIL` | `noreply@<host>` | Sender of the mails. |
+| `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
+| `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
+| `DJANGO_STATIC_ROOT` | `staticfiles/` in the code | Target of `collectstatic`. |
+| `DJANGO_DEBUG` | `false` | Only for development. |
+| `DJANGO_READ_DOT_ENV_FILE` | `true` | Read `.env` next to `manage.py`; variables of the process win. Set it to `false` when instances share the code. |
+
+## Install a release
+
+Once per copy of the code:
+
+```shell
+uv sync --frozen --no-dev
+SITE_URL=http://localhost DJANGO_SECRET_KEY=unused .venv/bin/python manage.py collectstatic --noinput
+```
+
+## Set up an instance
+
+As the user of the instance and with its variables:
+
+```shell
+.venv/bin/python manage.py migrate --noinput
+printf '%s\n' "$PASSWORD" | .venv/bin/python manage.py setup_instance \
+    --title "My podcast" --theme bootstrap5 --username editor --email editor@example.com --password-stdin
+```
+
+`setup_instance` creates the start page, the podcast at `/show/`, the theme setting and
+the editor account, and prints the addresses of the site, the feed and the CMS. Either
+everything is created or nothing.
+
+- `--theme` is one of `bootstrap5`, `vue`, `react`, `bootstrap4`, `plain`.
+- The language comes from `DJANGO_LANGUAGE_CODE`.
+- The password is read from standard input and never printed. It needs at least twelve
+  characters. Without `--password-stdin` the account cannot log in with a password; a
+  later run with `--password-stdin` sets one, as long as nobody has logged in.
+- The account is a superuser: the customer owns the site, including its settings and users.
+
+The command can run again at any time, for example in every deploy. It then only copies
+the address and the language to the database. Title, theme and pages stay as the customer left them, a
+chosen password is kept, and there is never a second account.
+
+## Run it
+
+```shell
+.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2 --timeout 600
+```
+
+With `MEDIA_STORAGE=local` the app delivers the audio itself, and every listener occupies
+a worker until the file is loaded. Two such listeners would block the site above. Then use
+threads instead: `--worker-class gthread --workers 1 --threads 16`. The price is small but
+real: up to version 8.1 Wagtail's editor can mix up texts when two pages are opened at
+exactly the same moment. Sites with many listeners belong on `s3` with the first command.
+
+Health check: `GET /health/` with the host name of the site answers `ok` when the database
+can be read.
+
+```shell
+curl --fail -H "Host: my-podcast.example.com" http://127.0.0.1:8000/health/
+```
+
+To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
+
+## Update, change, remove
+
+- **New release:** `collectstatic` once, then `migrate` and a restart for each instance.
+- **New address or language:** change the variable, run `setup_instance` again with the same
+  arguments, restart.
+- **Backup:** `DATA_DIR` without `cache`. Copy a running SQLite database with
+  `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database
+  (`pg_dump`) and the files under `S3_PREFIX` need a backup of their own.
+- **Remove:** stop the service, then delete `DATA_DIR` and, if used, the PostgreSQL
+  database and the `S3_PREFIX` folder.

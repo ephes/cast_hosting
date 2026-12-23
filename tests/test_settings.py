@@ -1,0 +1,71 @@
+"""Settings are read once per process, so every environment is tried in a process of its own."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+REQUIRED = {"SITE_URL": "https://a.example.com", "DJANGO_SECRET_KEY": "x"}
+
+
+def run(code: str, **environment: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "-c", "import django; django.setup(); from django.conf import settings\n" + code],
+        cwd=ROOT,
+        env={
+            "PATH": os.environ["PATH"],
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "DJANGO_READ_DOT_ENV_FILE": "false",
+            **environment,
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def value(code: str, **environment: str):
+    result = run(f"import json; print(json.dumps({code}))", **REQUIRED, **environment)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_address_and_secret_are_required():
+    assert "SITE_URL" in run("", DJANGO_SECRET_KEY="x").stderr
+    assert "DJANGO_SECRET_KEY" in run("", SITE_URL="https://a.example.com").stderr
+    assert "without a path" in run("", SITE_URL="https://a.example.com/podcast", DJANGO_SECRET_KEY="x").stderr
+    assert "port than 443" in run("", SITE_URL="https://a.example.com:8443", DJANGO_SECRET_KEY="x").stderr
+
+
+def test_sqlite_lets_writers_wait(tmp_path):
+    code = """(
+        __import__("django.db").db.connection.cursor().execute("PRAGMA journal_mode").fetchone()[0],
+        settings.DATABASES["default"]["OPTIONS"]["transaction_mode"],
+        settings.DATABASES["default"]["ATOMIC_REQUESTS"],
+        settings.DATABASES["default"]["NAME"],
+    )"""
+    assert value(code, DATA_DIR=str(tmp_path)) == ["wal", "IMMEDIATE", False, str(tmp_path / "db.sqlite3")]
+
+
+def test_postgres():
+    code = '[settings.DATABASES["default"][key] for key in ("ENGINE", "HOST", "NAME", "OPTIONS")]'
+    result = value(code, DATABASE_URL="postgres://user:secret@db.example.com/podcast")
+    assert result == ["django.db.backends.postgresql", "db.example.com", "podcast", {}]
+
+
+def test_s3_addresses_are_complete():
+    code = '__import__("django.core.files.storage").core.files.storage.default_storage.url("cast_audio/a.mp3")'
+    bucket = {
+        "MEDIA_STORAGE": "s3",
+        "S3_BUCKET_NAME": "podcasts",
+        "S3_ACCESS_KEY_ID": "id",
+        "S3_SECRET_ACCESS_KEY": "secret",
+        "S3_ENDPOINT_URL": "https://s3.example.com",
+        "S3_REGION_NAME": "eu-central-1",
+        "S3_PREFIX": "customer-a",
+    }
+    assert value(code, **bucket) == "https://s3.example.com/podcasts/customer-a/cast_audio/a.mp3"
+    with_cdn = value(code, **bucket, S3_CUSTOM_DOMAIN="media.example.com")
+    assert with_cdn == "https://media.example.com/customer-a/cast_audio/a.mp3"
