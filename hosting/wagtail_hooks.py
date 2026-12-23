@@ -32,7 +32,7 @@ class FirstStepsPanel(Component):
 @hooks.register("construct_homepage_panels")
 def add_first_steps(request: HttpRequest, panels: list[Component]) -> None:
     podcast = Podcast.objects.live().first()
-    if podcast and podcast.permissions_for_user(request.user).can_add_subpage():
+    if podcast and request.user.is_superuser:  # the customer; others may lack a right that one of the steps needs
         panels.append(FirstStepsPanel(podcast))
 
 
