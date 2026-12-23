@@ -6,8 +6,10 @@ from typing import Any
 from cast.models import Podcast
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 from wagtail import hooks
 from wagtail.admin.action_menu import ActionMenuItem
+from wagtail.admin.menu import Menu, MenuItem, SubmenuMenuItem
 from wagtail.admin.ui.components import Component
 
 
@@ -40,3 +42,17 @@ def add_first_steps(request: HttpRequest, panels: list[Component]) -> None:
 def publish_first(menu_items: list[ActionMenuItem], request: HttpRequest, context: dict[str, Any]) -> None:
     """Make "Publish" the visible button; saving a draft moves to the menu behind the arrow."""
     menu_items.sort(key=lambda item: item.name != "action-publish")
+
+
+# What an episode needs, by the names of the menu items, which stay the same in every language.
+MAIN_MENU = {"explorer", "audio", "images", "settings"}
+
+
+@hooks.register("construct_main_menu", order=1000)  # after everything that adds or removes an item
+def move_the_rest_to_more(request: HttpRequest, menu_items: list[MenuItem]) -> None:
+    """Nothing is lost: what a beginner does not need, also from other apps, is one click further away."""
+    rest = [item for item in menu_items if item.name not in MAIN_MENU]
+    if rest:
+        menu_items[:] = [item for item in menu_items if item.name in MAIN_MENU]
+        more = Menu(items=rest)
+        menu_items.append(SubmenuMenuItem(_("More"), more, name="more", icon_name="list-ul", order=20000))

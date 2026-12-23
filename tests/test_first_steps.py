@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from cast.models import Audio, Episode, Podcast
 from django.core.files.base import ContentFile
+from wagtail.admin.menu import admin_menu
 
 from hosting.episodes import PLAYER_ID, put_player
 
@@ -101,3 +102,23 @@ def test_podcast_page_has_a_title(setup_instance, client):
     setup_instance()
     page = client.get("/show/", headers={"host": "podcast.example.com", "x-forwarded-proto": "https"}).text
     assert "<title>Testfunk</title>" in page
+
+
+def test_menu_shows_what_an_episode_needs_and_keeps_the_rest(editor):
+    request = editor.get("/cms/").wsgi_request
+    before = [item.name for item in admin_menu.registered_menu_items if item.is_shown(request)]
+    items = {item.name: item for item in admin_menu.menu_items_for_request(request)}
+    assert set(items) == {"explorer", "images", "audio", "settings", "more"}
+    more = [item.name for item in items["more"].menu.menu_items_for_request(request)]
+    assert {"transcript", "snippets", "reports", "help", "contributors"} <= set(more)
+    assert sorted(before) == sorted([*items.keys() - {"more"}, *more])
+
+
+def test_cover_and_categories_need_no_json(editor):
+    podcast = Podcast.objects.get()
+    page = editor.get(f"/cms/pages/{podcast.pk}/edit/").text
+    assert "/cms/cast/artwork-chooser/" in page
+    assert page.index('id="id_itunes_artwork"') < page.index('id="id_itunes_categories_0"')
+    # shown right away, not in the collapsed settings
+    assert page.index('id="id_itunes_categories_0"') < page.index('id="id_keywords"')
+    assert page.count('name="itunes_categories"') == 2

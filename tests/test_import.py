@@ -15,6 +15,7 @@ from django.core.management import CommandError, call_command
 from django.db import transaction
 from PIL import Image
 from podcast_feed_reader import FeedError, parse_feed
+from wagtail.test.utils.form_data import nested_form_data, rich_text
 
 from hosting import feed_import
 from hosting.feed_import import only_one_import
@@ -493,3 +494,24 @@ def test_the_list_of_episodes_gets_the_first_paragraph():
         "<ul><li>d</li></ul>e",
     )
     assert split_notes("<ul><li><p>a</p></li></ul>") == ("<ul><li><p>a</p></li></ul>", "")
+
+
+def test_editing_a_moved_podcast_keeps_cover_and_categories(run, client, new_feed):
+    """The CMS offers Apple's list; what the old feed had stays until somebody chooses something else."""
+    run()
+    podcast = Podcast.objects.get()
+    podcast.itunes_categories = '{"Technology":["Podcasting","Gadgets"],"Education":["How To"]}'
+    podcast.save_revision().publish()
+    before = new_feed()
+    client.force_login(get_user_model().objects.get())
+    form = client.get(f"/cms/pages/{podcast.pk}/edit/").context["form"]
+    data = nested_form_data({name: form[name].value() for name in form.fields if form[name].value() is not None})
+    data |= {"description": rich_text("<p>Neu</p>"), "action-publish": "1"}
+    assert client.post(f"/cms/pages/{podcast.pk}/edit/", data).status_code == 302
+
+    changed = Podcast.objects.get()
+    assert "Neu" in changed.description
+    assert (changed.itunes_categories, changed.itunes_artwork) == (podcast.itunes_categories, podcast.itunes_artwork)
+    after = new_feed()
+    assert (list(after.categories.items()), after.image_url) == (list(before.categories.items()), before.image_url)
+    assert before.categories and before.image_url

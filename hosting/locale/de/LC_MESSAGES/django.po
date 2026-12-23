@@ -18,8 +18,11 @@ msgstr "Klicke bei „Podcast-Audio“ auf „Audio auswählen“ und lade dort 
 msgid "Write a short text and publish."
 msgstr "Schreibe einen kurzen Text und klicke auf „Veröffentlichen“."
 
-msgid "Title, author and description of the podcast"
-msgstr "Titel, Autor und Beschreibung des Podcasts"
+msgid "Cover, categories and texts of the podcast"
+msgstr "Cover, Kategorien und Texte des Podcasts"
+
+msgid "More"
+msgstr "Mehr"
 
 msgid "One file is enough. Every app and browser plays MP3."
 msgstr "Eine Datei genügt. MP3 spielen alle Apps und Browser ab."

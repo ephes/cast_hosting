@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The cover of the podcast can be uploaded on its page in the CMS, in a window that explains
+  Apple's rules, and its categories come from Apple's list instead of JSON. Stored
+  categories and the feed stay the same.
+- The menu of the CMS shows pages, images, audio and settings. Everything else is below
+  "More", nothing is gone.
+- The window for an audio has tabs for searching and uploading.
 - Several people can work in the CMS of a site with threads at the same moment. Until now the
   editor could show, and then save, the text of another page; a draft being saved could let an
   empty required field through. `hosting/threads.py` corrects Wagtail 8.1 for this.

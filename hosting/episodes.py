@@ -4,8 +4,9 @@ from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from cast.forms import AudioForm
-from cast.models import Audio, Episode
+from cast.models import Audio, Episode, Podcast
 from cast.models.pages import CustomEpisodeForm
+from cast.podcast_form import GuidedPodcastForm
 from cast.widgets import AdminAudioChooser
 from django.db.models import ForeignKey
 from django.utils.translation import gettext_lazy as _
@@ -62,7 +63,21 @@ def fill_new_episode(sender: Any, page: Any, parent: Any, **kwargs: Any) -> None
         page.explicit = parent.specific.explicit
 
 
+def show_categories() -> None:
+    """Move the categories out of the collapsed settings, below the cover."""
+    panels = Podcast.content_panels
+    for group in panels:
+        for panel in list(getattr(group, "children", [])):
+            if getattr(panel, "field_name", "") == "itunes_categories":
+                group.children.remove(panel)
+                names = [getattr(other, "field_name", "") for other in panels]
+                panels.insert(names.index("itunes_artwork") + 1, panel)
+                return
+
+
 def simplify_editing() -> None:
+    Podcast.base_form_class = GuidedPodcastForm  # uploads the cover, categories from a list
+    show_categories()
     Episode.base_form_class = EpisodeForm
     # A window to search or upload an audio, instead of a list of all of them.
     register_form_field_override(ForeignKey, to=Audio, override={"widget": AdminAudioChooser})
