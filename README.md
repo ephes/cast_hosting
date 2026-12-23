@@ -35,7 +35,8 @@ The start page of the CMS explains the steps (only for superusers).
    you choose another audio.
 3. Write a short text under **Body**.
 4. **Publish**. The feed at `/show/feed/podcast/mp3/rss.xml` has the episode at once (with
-   `GUESTCACHE=false` after up to five minutes).
+   `GUESTCACHE=false` after up to five minutes). An episode without an MP3 file is only in the
+   feed of its own format, such as `/show/feed/podcast/m4a/rss.xml`.
 
 The name next to the date is the **Author** of the podcast page, or its title when the field
 is empty.

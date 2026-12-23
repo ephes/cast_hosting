@@ -26,19 +26,20 @@ class EpisodeForm(CustomEpisodeForm):
         if audio is not None and body is not None:
             block = Episode.body.field.stream_block
             sections = block.get_prep_value(body)
-            put_player(sections, audio.pk, before=self.instance.podcast_audio_id)
+            # The newest draft and the published episode; the open form may still hold the audio of either.
+            published = Episode.objects.filter(pk=self.instance.pk).values_list("podcast_audio_id", flat=True)
+            put_player(sections, audio.pk, before={self.instance.podcast_audio_id, *published})
             cleaned_data["body"] = block.to_python(sections)
         return cleaned_data
 
 
-def put_player(sections: list[dict], audio: int, before: int | None) -> None:
-    """Let the player follow the podcast audio, and add one to a text without any audio."""
-    players = [block for section in sections for block in section["value"] if block["type"] == "audio"]
-    for player in players:
-        if player["id"] == PLAYER_ID or player["value"] == before:
-            player["value"] = audio
-    if players:
-        return
+def put_player(sections: list[dict], audio: int, before: set[int | None]) -> None:
+    """Let the player follow the podcast audio, and add one to a text without it. Other clips stay."""
+    for section in sections:
+        for block in section["value"]:
+            if block["type"] == "audio" and (block["id"] == PLAYER_ID or block["value"] in before | {audio}):
+                block.update(value=audio, id=PLAYER_ID)
+                return
     overview = next((section for section in sections if section["type"] == "overview"), None)
     if overview is None:
         overview = {"type": "overview", "value": []}
