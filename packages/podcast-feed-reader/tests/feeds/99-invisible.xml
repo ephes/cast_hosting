@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:media="http://search.yahoo.com/mrss/" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <atom:link href="https://feeds.simplecast.com/BqbsxVfO" rel="self" title="MP3 Audio" type="application/atom+xml"/>
+    <atom:link href="https://simplecast.superfeedr.com" rel="hub" xmlns="http://www.w3.org/2005/Atom"/>
+    <generator>https://simplecast.com</generator>
+    <title>99% Invisible</title>
+    <description>Design is everywhere in our lives, perhaps most importantly in the places where we&apos;ve just stopped noticing. 99% Invisible is a weekly exploration of the process and power of design and architecture. From award winning producer Roman Mars. Learn more at 99percentinvisible.org.</description>
+    <copyright>Copyright © 2025 Roman Mars. All rights reserved.</copyright>
+    <language>en-us</language>
+    <pubDate>Tue, 26 May 2026 09:00:00 +0000</pubDate>
+    <lastBuildDate>Tue, 26 May 2026 09:00:22 +0000</lastBuildDate>
+    <image>
+      <link>https://www.siriusxm.com</link>
+      <title>99% Invisible</title>
+      <url>https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/a6d5b177-ab5d-430d-b3f2-b393a09d8101/3000x3000/sxm-cover-99percentinvisible-r2025-3000x3000-final.jpg?aid=rss_feed</url>
+    </image>
+    <link>https://www.siriusxm.com</link>
+    <itunes:type>episodic</itunes:type>
+    <itunes:summary>Design is everywhere in our lives, perhaps most importantly in the places where we&apos;ve just stopped noticing. 99% Invisible is a weekly exploration of the process and power of design and architecture. From award winning producer Roman Mars. Learn more at 99percentinvisible.org.</itunes:summary>
+    <itunes:author>Roman Mars</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:image href="https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/a6d5b177-ab5d-430d-b3f2-b393a09d8101/3000x3000/sxm-cover-99percentinvisible-r2025-3000x3000-final.jpg?aid=rss_feed"/>
+    <itunes:new-feed-url>https://feeds.simplecast.com/BqbsxVfO</itunes:new-feed-url>
+    <itunes:owner>
+      <itunes:name>SiriusXM Podcasts and Roman Mars</itunes:name>
+      <itunes:email>mail@example.com</itunes:email>
+    </itunes:owner>
+    <itunes:category text="Arts">
+      <itunes:category text="Design"/>
+    </itunes:category>
+    <item>
+      <guid isPermaLink="false">abd24a40-cd16-4458-9e8c-281525e68e9f</guid>
+      <title>Drug Story: Ivermectin</title>
+      <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+      <pubDate>Tue, 26 May 2026 09:00:00 +0000</pubDate>
+      <author>mail@example.com (Thomas Goetz)</author>
+      <link>https://99percentinvisible.org/?p=48072</link>
+      <media:thumbnail height="720" url="https://image.simplecastcdn.com/images/96792a27-13c3-40ce-b933-36bdb43a299e/82d76f05-5b84-44ec-8c76-9e9cfc0768f7/stitcher-graphics-pack-99percentinvisible-r2021-1920x1080-a.jpg" width="1280"/>
+      <content:encoded><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></content:encoded>
+      <enclosure length="46834872" type="audio/mpeg" url="https://mgln.ai/e/2/dts.podtrac.com/redirect.mp3/stitcher.simplecastaudio.com/3bb687b0-04af-4257-90f1-39eef4e631b6/episodes/23d6e3b5-6073-419c-860c-6c1c740bd5ac/audio/128/default.mp3?aid=rss_feed&amp;awCollectionId=3bb687b0-04af-4257-90f1-39eef4e631b6&amp;awEpisodeId=23d6e3b5-6073-419c-860c-6c1c740bd5ac&amp;feed=BqbsxVfO"/>
+      <itunes:title>Drug Story: Ivermectin</itunes:title>
+      <itunes:author>Thomas Goetz</itunes:author>
+      <itunes:image href="https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/a6d5b177-ab5d-430d-b3f2-b393a09d8101/3000x3000/sxm-cover-99percentinvisible-r2025-3000x3000-final.jpg?aid=rss_feed"/>
+      <itunes:duration>00:48:26</itunes:duration>
+      <itunes:summary>Invented.</itunes:summary>
+      <itunes:subtitle>Invented.</itunes:subtitle>
+      <itunes:keywords>Invented.</itunes:keywords>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:episode>668</itunes:episode>
+    </item>
+    <item>
+      <guid isPermaLink="false">f6da116f-b89a-4761-89ab-5de13196ff31</guid>
+      <title>100 Objects #1: The Century Safe</title>
+      <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+      <pubDate>Tue, 19 May 2026 07:00:00 +0000</pubDate>
+      <author>mail@example.com (Jill Lepore)</author>
+      <link>https://99percentinvisible.org/?p=48037</link>
+      <media:thumbnail height="720" url="https://image.simplecastcdn.com/images/96792a27-13c3-40ce-b933-36bdb43a299e/d0f4449b-a021-406b-8b28-a42f604625b0/001_100objects_centurysafe_art_1920x1080.png" width="1280"/>
+      <content:encoded><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></content:encoded>
+      <enclosure length="30260019" type="audio/mpeg" url="https://mgln.ai/e/2/dts.podtrac.com/redirect.mp3/stitcher.simplecastaudio.com/3bb687b0-04af-4257-90f1-39eef4e631b6/episodes/9b9bdd15-bb7b-447a-80b4-622c82a09959/audio/128/default.mp3?aid=rss_feed&amp;awCollectionId=3bb687b0-04af-4257-90f1-39eef4e631b6&amp;awEpisodeId=9b9bdd15-bb7b-447a-80b4-622c82a09959&amp;feed=BqbsxVfO"/>
+      <itunes:title>100 Objects #1: The Century Safe</itunes:title>
+      <itunes:author>Jill Lepore</itunes:author>
+      <itunes:image href="https://image.simplecastcdn.com/images/96792a27-13c3-40ce-b933-36bdb43a299e/e66a7a04-121f-4a10-b18b-50173d190e29/3000x3000/001_100objects_centurysafe_art_3000x3000.jpg?aid=rss_feed"/>
+      <itunes:duration>00:30:05</itunes:duration>
+      <itunes:summary>Invented.</itunes:summary>
+      <itunes:subtitle>Invented.</itunes:subtitle>
+      <itunes:keywords>Invented.</itunes:keywords>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:episodeType>bonus</itunes:episodeType>
+    </item>
+  </channel>
+</rss>

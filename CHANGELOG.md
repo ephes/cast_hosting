@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `packages/podcast-feed-reader` fetches and reads the podcast feeds of other hosts, with
+  protection against internal addresses, huge files and hostile XML.
 - Rebuilt from scratch: one podcast per instance on current django-cast, Wagtail 8.1 and
   Django 6.1. The code of 2022 with its Ansible, FastDeploy and Poetry files is gone; there
   is no upgrade path from it.

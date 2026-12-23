@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:psc="http://podlove.org/simple-chapters">
+  <channel>
+    <title>The Changelog: Software Development, Open Source</title>
+    <copyright>All rights reserved</copyright>
+    <link>https://changelog.com/podcast</link>
+    <atom:link type="application/rss+xml" rel="self" href="https://changelog.com/podcast/feed"/>
+    <atom:link type="text/html" rel="alternate" href="https://changelog.com/podcast"/>
+    <language>en-us</language>
+    <description>Software&apos;s best weekly news brief, deep technical interviews &amp; talk show.</description>
+    <itunes:summary>Software&apos;s best weekly news brief, deep technical interviews &amp; talk show.</itunes:summary>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:image href="https://cdn.changelog.com/static/images/podcasts/podcast-original-f16d0363067166f241d080ee2e2d4a28.png"/>
+    <itunes:author>Changelog Media</itunes:author>
+    <itunes:owner>
+      <itunes:name>Changelog Media</itunes:name>
+      <itunes:email>mail@example.com</itunes:email>
+    </itunes:owner>
+    <itunes:keywords>changelog, open source, software, development, code, programming, hacker, change log, software engineering</itunes:keywords>
+    <itunes:category text="Technology"/>
+    <item>
+      <title>MCP on Code Mode (Interview)</title>
+      <guid isPermaLink="false">changelog.com/1/2826</guid>
+      <link>https://changelog.com/podcast/681</link>
+      <pubDate>Fri, 15 May 2026 21:00:00 +0000</pubDate>
+      <enclosure type="audio/mpeg" length="165576140" url="https://op3.dev/e/https://pscrb.fm/rss/p/https://cdn.changelog.com/uploads/podcast/681/the-changelog-681.mp3"/>
+      <description>Invented summary.</description>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:image href="https://cdn.changelog.com/uploads/covers/changelog-interviews-original.png?v=63848368174"/>
+      <itunes:duration>1:54:52</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:person role="host">Host</podcast:person>
+      <podcast:chapters type="application/json+chapters" url="https://changelog.com/podcast/681/chapters"/>
+      <psc:chapters version="1.1" xmlns="http://podlove.org/simple-chapters">
+        <psc:chapter start="0" title="Welcome"/>
+      </psc:chapters>
+      <content:encoded><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></content:encoded>
+    </item>
+    <item>
+      <title>Automation at the speed of Swamp (Friends)</title>
+      <guid isPermaLink="false">changelog.com/17/2824</guid>
+      <link>https://changelog.com/friends/130</link>
+      <pubDate>Wed, 13 May 2026 21:00:00 +0000</pubDate>
+      <enclosure type="audio/mpeg" length="210396936" url="https://op3.dev/e/https://pscrb.fm/rss/p/https://cdn.changelog.com/uploads/friends/130/changelog--friends-130.mp3"/>
+      <description>Invented summary.</description>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:image href="https://cdn.changelog.com/uploads/covers/changelog--friends-original.png?v=63848361609"/>
+      <itunes:duration>2:26:00</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:person role="host">Host</podcast:person>
+      <podcast:chapters type="application/json+chapters" url="https://changelog.com/friends/130/chapters"/>
+      <psc:chapters version="1.1" xmlns="http://podlove.org/simple-chapters">
+        <psc:chapter start="0" title="Welcome"/>
+      </psc:chapters>
+      <content:encoded><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

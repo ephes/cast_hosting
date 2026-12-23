@@ -1,0 +1,75 @@
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md" version="2.0">
+  <channel>
+    <title>Podcasting 2.0</title>
+    <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+    <link>http://podcastindex.org</link>
+    <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+    <language>en</language>
+    <generator>Sovereign Feeds</generator>
+    <pubDate>Fri, 15 May 2026 19:44:54 +0000</pubDate>
+    <lastBuildDate>Fri, 15 May 2026 19:44:54 +0000</lastBuildDate>
+    <podcast:locked owner="mail@example.com">yes</podcast:locked>
+    <itunes:owner>
+      <itunes:email>mail@example.com</itunes:email>
+      <itunes:name><![CDATA[Adam Curry & Dave Jones]]></itunes:name>
+    </itunes:owner>
+    <image>
+      <url>https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png</url>
+      <link>http://podcastindex.org</link>
+      <title>Podcasting 2.0</title>
+      <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+      <width>144</width>
+      <height>144</height>
+    </image>
+    <itunes:summary>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</itunes:summary>
+    <itunes:author>Podcast Index LLC</itunes:author>
+    <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+    <itunes:explicit>no</itunes:explicit>
+    <itunes:keywords>podcasting,media,software</itunes:keywords>
+    <itunes:category text="News &amp; Politics"/>
+    <itunes:category text="Technology"/>
+    <podcast:guid>917393e3-1b1e-5cef-ace4-edaa54e1f810</podcast:guid>
+    <podcast:medium>podcast</podcast:medium>
+    <podcast:complete>no</podcast:complete>
+    <category><![CDATA[News & Politics]]></category>
+    <category>Technology</category>
+    <item>
+      <title>Episode 260: Tennessee Trickshot</title>
+      <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+      <link>https://www.podpage.com/podcasting-20/Tennessee-Trickshot/</link>
+      <guid isPermaLink="false">PC20-260</guid>
+      <pubDate>Fri, 15 May 2026 19:34:15 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-260/chapters/https://mp3s.nashownotes.com/PC20-260-Chapters.json" type="application/json"/>
+      <podcast:transcript url="https://mp3s.nashownotes.com/PC20-260-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle>Invented.</itunes:subtitle>
+      <itunes:summary>Invented.</itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>Invented.</itunes:keywords>
+      <enclosure url="https://op3.dev/e/mp3s.nashownotes.com/PC20-260-2026-05-15-Final.mp3" type="audio/mpeg" length="70363667"/>
+      <podcast:person role="host">Host</podcast:person>
+      <itunes:duration>5862</itunes:duration>
+    </item>
+    <item>
+      <title>Episode 259: SlopJacked</title>
+      <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+      <link>https://www.podpage.com/podcasting-20/slopjacked/</link>
+      <guid isPermaLink="false">PC20-259</guid>
+      <pubDate>Fri, 01 May 2026 19:17:41 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-259/chapters/https://chapters.hypercatcher.com/http%3Amp3s.nashownotes.compc20rss.xml/PC20-259" type="application/json"/>
+      <podcast:transcript url="https://mp3s.nashownotes.com/PC20-259-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle>Invented.</itunes:subtitle>
+      <itunes:summary>Invented.</itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>Invented.</itunes:keywords>
+      <enclosure url="https://op3.dev/e/mp3s.nashownotes.com/PC20-259-2026-05-01-Final.mp3" type="audio/mpeg" length="60173690"/>
+      <podcast:person role="host">Host</podcast:person>
+      <itunes:duration>5013</itunes:duration>
+    </item>
+  </channel>
+</rss>

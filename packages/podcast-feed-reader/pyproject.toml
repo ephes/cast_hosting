@@ -1,0 +1,18 @@
+[project]
+name = "podcast-feed-reader"
+version = "0.1.0"
+description = "Fetch and read podcast feeds of strangers without reaching internal addresses."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "defusedxml>=0.7.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+target-version = "py313"

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss
+        xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+        xmlns:podcast="https://podcastindex.org/namespace/1.0"
+        xmlns:atom="http://www.w3.org/2005/Atom"
+        xmlns:content="http://purl.org/rss/1.0/modules/content/"
+        version="2.0">
+    <channel>
+        <title>Talk Python To Me</title>
+        <description>Talk Python to Me is a weekly podcast hosted by developer and entrepreneur Michael Kennedy. We dive
+            deep into the popular packages and software developers, data scientists, and incredible hobbyists doing
+            amazing things with Python. If you're new to Python, you'll quickly learn the ins and outs of the community
+            by hearing from the leaders. And if you've been Pythoning for years, you'll learn about your favorite
+            packages and the hot new ones coming out of open source.
+        </description>
+        <link>https://talkpython.fm/</link>
+        <language>en-us</language>
+        <copyright>Copyright 2015-2026</copyright>
+        <lastBuildDate>Mon, 25 May 2026 22:11:29 +0000</lastBuildDate>
+        <pubDate>Mon, 25 May 2026 22:11:29 +0000</pubDate>
+        <docs>https://talkpython.fm</docs>
+        <ttl>60</ttl>
+        <itunes:author>Michael Kennedy</itunes:author>
+        <itunes:subtitle>Python conversations for passionate developers</itunes:subtitle>
+        <itunes:summary>Talk Python to Me is a weekly podcast hosted by developer and entrepreneur Michael Kennedy. We
+            dive deep into the popular packages and software developers, data scientists, and incredible hobbyists doing
+            amazing things with Python. If you're new to Python, you'll quickly learn the ins and outs of the community
+            by hearing from the leaders. And if you've been Pythoning for years, you'll learn about your favorite
+            packages and the hot new ones coming out of open source.
+        </itunes:summary>
+        <itunes:owner>
+            <itunes:name>Michael Kennedy</itunes:name>
+            <itunes:email>mail@example.com</itunes:email>
+        </itunes:owner>
+        <itunes:explicit>false</itunes:explicit>
+        <itunes:image href="https://cdn-podcast.talkpython.fm/static/img/talk-python-3000.jpg"/>
+        <itunes:category text="Technology"/>
+        <atom:link href="https://talkpython.fm/episodes/rss" rel="self" type="application/rss+xml"/>
+        <itunes:type>episodic</itunes:type>
+        <podcast:locked owner="mail@example.com">yes</podcast:locked>
+        <podcast:guid>1cda4dc9-ca77-5461-b0f6-11c9335480e1</podcast:guid>
+        <item>
+            <title>#549: Great Docs</title>
+            <link>https://talkpython.fm/episodes/show/549/great-docs</link>
+            <guid isPermaLink="false">1552cdec-fbb2-4786-ba9d-e80f4ecb2401</guid>
+            <enclosure
+                    url="https://talkpython.fm/episodes/download/549/great-docs.mp3"
+                    length="64548612"
+                    type="audio/mpeg"/>
+            <category>Technology</category>
+            <pubDate>Mon, 25 May 2026 22:11:29 +0000</pubDate>
+            <itunes:author>Michael Kennedy (@mkennedy)</itunes:author>
+            <itunes:title>Great Docs</itunes:title>
+            <itunes:episode>549</itunes:episode>
+            <itunes:explicit>false</itunes:explicit>
+            <itunes:subtitle>Invented.</itunes:subtitle>
+            <itunes:summary>Invented.</itunes:summary>
+            <itunes:duration>4020</itunes:duration>
+            <itunes:image href="https://cdn-podcast.talkpython.fm/static/img/talk-python-3000.jpg"/>
+            <itunes:keywords>Invented.</itunes:keywords>
+            <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+            
+            <podcast:transcript
+                    url="https://talkpython.fm/episodes/show/549/great-docs.vtt" type="text/vtt"/>
+        </item>
+        <item>
+            <title>#546: Self hosting apps for Python people</title>
+            <link>https://talkpython.fm/episodes/show/546/self-hosting-apps-for-python-people</link>
+            <guid isPermaLink="false">6206e406-59dc-434c-8bc3-8d9198263607</guid>
+            <enclosure
+                    url="https://talkpython.fm/episodes/download/546/self-hosting-apps-for-python-people.mp3"
+                    length="60885451"
+                    type="audio/mpeg"/>
+            <category>Technology</category>
+            <pubDate>Mon, 27 Apr 2026 19:53:07 +0000</pubDate>
+            <itunes:author>Michael Kennedy (@mkennedy)</itunes:author>
+            <itunes:title>Self hosting apps for Python people</itunes:title>
+            <itunes:episode>546</itunes:episode>
+            <itunes:explicit>false</itunes:explicit>
+            <itunes:subtitle>Invented.</itunes:subtitle>
+            <itunes:summary>Invented.</itunes:summary>
+            <itunes:duration>3792</itunes:duration>
+            <itunes:image href="https://cdn-podcast.talkpython.fm/static/img/talk-python-3000.jpg"/>
+            <itunes:keywords>Invented.</itunes:keywords>
+            <description><![CDATA[<p>Invented notes with a <a href="https://example.com/link">link</a> &amp; an accent: é.</p><ul><li>One</li></ul>]]></description>
+            
+            <podcast:transcript
+                    url="https://talkpython.fm/episodes/show/546/self-hosting-apps-for-python-people.vtt" type="text/vtt"/>
+        </item>
+    </channel>
+</rss>
