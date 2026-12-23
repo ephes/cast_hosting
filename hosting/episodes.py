@@ -10,36 +10,45 @@ from cast.widgets import AdminAudioChooser
 from django.db.models import ForeignKey
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.forms.models import register_form_field_override
+from wagtail.blocks import StreamValue
 from wagtail.signals import init_new_page
 
-# The id of the block with the episode's own audio. The open editor sends it back, so the block is
-# known as the player even when a draft was saved with another audio in the meantime.
+# The id of the block with the episode's own audio. Opening an episode sets it, and the open form sends it
+# back, so the player stays known although Wagtail saves drafts with another audio in the meantime.
 PLAYER_ID = str(uuid5(NAMESPACE_URL, "https://github.com/ephes/cast_hosting#player"))
 
 
 class EpisodeForm(CustomEpisodeForm):
     """The text gets the podcast audio as its player, because a page has no player without the block."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        episode = kwargs.get("instance")
+        if episode is not None and episode.podcast_audio_id:
+            episode.body = with_player(episode.body, episode.podcast_audio_id)
+        super().__init__(*args, **kwargs)
+
     def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean()
         audio, body = cleaned_data.get("podcast_audio"), cleaned_data.get("body")
         if audio is not None and body is not None:
-            block = Episode.body.field.stream_block
-            sections = block.get_prep_value(body)
-            # The newest draft and the published episode; the open form may still hold the audio of either.
-            published = Episode.objects.filter(pk=self.instance.pk).values_list("podcast_audio_id", flat=True)
-            put_player(sections, audio.pk, before={self.instance.podcast_audio_id, *published})
-            cleaned_data["body"] = block.to_python(sections)
+            cleaned_data["body"] = with_player(body, audio.pk)
         return cleaned_data
 
 
-def put_player(sections: list[dict], audio: int, before: set[int | None]) -> None:
-    """Let the player follow the podcast audio, and add one to a text without it. Other clips stay."""
-    for section in sections:
-        for block in section["value"]:
-            if block["type"] == "audio" and (block["id"] == PLAYER_ID or block["value"] in before | {audio}):
-                block.update(value=audio, id=PLAYER_ID)
-                return
+def with_player(body: StreamValue, audio: int) -> StreamValue:
+    block = Episode.body.field.stream_block
+    sections = block.get_prep_value(body)
+    put_player(sections, audio)
+    return block.to_python(sections)
+
+
+def put_player(sections: list[dict], audio: int) -> None:
+    """Let the player play the podcast audio, and add one to a text without it. Other clips stay."""
+    clips = [block for section in sections for block in section["value"] if block["type"] == "audio"]
+    players = [clip for clip in clips if clip["id"] == PLAYER_ID] or [clip for clip in clips if clip["value"] == audio]
+    if players:
+        players[0].update(value=audio, id=PLAYER_ID)
+        return
     overview = next((section for section in sections if section["type"] == "overview"), None)
     if overview is None:
         overview = {"type": "overview", "value": []}

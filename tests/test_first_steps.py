@@ -66,42 +66,35 @@ def body(*blocks):
     ("before", "after"),
     [
         (body(("paragraph", "", "1")), body(("paragraph", "", "1"), ("audio", 7, PLAYER_ID))),
-        # The player follows another choice, also when a draft with a third one was saved in between.
         (body(("audio", 5, PLAYER_ID)), body(("audio", 7, PLAYER_ID))),
-        # An episode from before the fixed id: its form still holds the published audio.
-        (body(("audio", 4, "old")), body(("audio", 7, PLAYER_ID))),
-        (body(("audio", 6, "old")), body(("audio", 7, PLAYER_ID))),
         (body(("audio", 7, "old")), body(("audio", 7, PLAYER_ID))),
         # Another clip in the text stays and does not replace the player.
         (body(("audio", 5, "clip")), body(("audio", 5, "clip"), ("audio", 7, PLAYER_ID))),
+        (body(("audio", 7, "clip"), ("audio", 5, PLAYER_ID)), body(("audio", 7, "clip"), ("audio", 7, PLAYER_ID))),
         ([], body(("audio", 7, PLAYER_ID))),
     ],
 )
 def test_player_follows_the_podcast_audio(before, after):
-    put_player(before, 7, before={6, 4})  # the newest draft has 6, the published episode 4
+    put_player(before, 7)
     assert before == after
 
 
-def test_old_episode_keeps_one_player_after_drafts_with_another_audio(editor, silence):
-    """Wagtail saves drafts by itself while the form stays open with the first audio."""
-    podcast = Podcast.objects.get()
-    old, new = (Audio.objects.create(title=title, mp3=ContentFile(silence, f"{title}.mp3")) for title in ("a", "b"))
-    text = [{"type": "overview", "value": [{"type": "audio", "value": old.pk, "id": str(uuid4())}]}]
-    episode = Episode(title="Alt", slug="alt", podcast_audio=old, body=json.dumps(text))
-    podcast.add_child(instance=episode)
+def test_form_of_an_older_episode_knows_its_player(editor, silence):
+    """Its open form sends the id back, whatever drafts Wagtail has saved by itself since."""
+    published, draft = (Audio.objects.create(title=name, mp3=ContentFile(silence, f"{name}.mp3")) for name in "ab")
+    episode = Episode(title="Alt", slug="alt", podcast_audio=published, body=json.dumps(old_body(published)))
+    Podcast.objects.get().add_child(instance=episode)
     episode.save_revision().publish()
+    episode.podcast_audio, episode.body = draft, json.dumps(old_body(draft))
+    episode.save_revision()
 
-    form_class = Episode.get_edit_handler().get_form_class()
-    for _ in range(2):  # the draft, then the same form again
-        page = Episode.objects.get().get_latest_revision_as_object()
-        form = form_class(instance=page, parent_page=podcast)
-        form.cleaned_data = {"podcast_audio": new, "body": Episode.objects.get().body}
-        form.data = {}
-        form._errors = {}
-        page.body, page.podcast_audio = form.clean()["body"], new
-        page.save_revision()
-    (section,) = page.body.get_prep_value()
-    assert [block["value"] for block in section["value"]] == [new.pk]
+    form = editor.get(f"/cms/pages/{episode.pk}/edit/").context["form"]
+    (section,) = form["body"].value().get_prep_value()
+    assert [(block["value"], block["id"]) for block in section["value"]] == [(draft.pk, PLAYER_ID)]
+
+
+def old_body(audio):
+    return body(("audio", audio.pk, str(uuid4())))
 
 
 def test_podcast_page_has_a_title(setup_instance, client):
