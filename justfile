@@ -14,6 +14,22 @@ format:
 
 test *ARGS:
     uv run pytest {{ARGS}}
+    just test-guestcache
+
+# Its tests bring a Wagtail site of their own, without django-cast
+test-guestcache *ARGS:
+    cd packages/wagtail-guestcache && uv run --project ../.. pytest {{ARGS}}
+
+# The same tests on a PostgreSQL server that exists only for them (needs initdb and pg_ctl)
+test-postgres *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LC_ALL=C
+    dir=$(mktemp -d /tmp/guestcache-pg.XXXXXX)
+    trap 'pg_ctl -D "$dir/data" -m immediate stop >/dev/null || true; rm -rf "$dir"' EXIT
+    initdb -D "$dir/data" -E UTF8 --auth=trust >/dev/null
+    pg_ctl -D "$dir/data" -w -l "$dir/log" -o "-c listen_addresses='' -k $dir -c fsync=off" start >/dev/null
+    GUESTCACHE_TEST_PG="$dir:5432" just test-guestcache {{ARGS}}
 
 check: lint test
 

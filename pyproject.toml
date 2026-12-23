@@ -17,6 +17,7 @@ dependencies = [
     "podcast-feed-reader",
     "psycopg[binary]",
     "wagtail>=8.1.1,<8.2",
+    "wagtail-guestcache",
     "whitenoise",
 ]
 
@@ -37,10 +38,12 @@ django-cast = { git = "https://github.com/ephes/django-cast", branch = "develop"
 cast-react = { git = "https://github.com/ephes/cast-react", tag = "v0.0.13" }
 cast-vue = { git = "https://github.com/ephes/cast-vue", tag = "v0.0.30" }
 podcast-feed-reader = { path = "packages/podcast-feed-reader", editable = true }
+wagtail-guestcache = { path = "packages/wagtail-guestcache", editable = true }
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"
-testpaths = ["tests", "packages"]
+# packages/wagtail-guestcache has a site of its own for its tests, see the justfile.
+testpaths = ["tests", "packages/podcast-feed-reader"]
 
 [tool.ruff]
 line-length = 119

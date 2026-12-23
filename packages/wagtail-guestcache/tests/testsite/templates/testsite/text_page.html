@@ -1,0 +1,8 @@
+<!doctype html>
+{% load wagtailuserbar %}
+<title>{{ page.title }}</title>
+<p>{{ page.text }}</p>
+{% for remark in remarks %}<i>{{ remark.text }}</i>{% endfor %}
+<form method="post" action="/send/">{% csrf_token %}</form>
+<pre>{{ everything }}</pre>
+{% wagtailuserbar %}
