@@ -294,6 +294,13 @@ def _downloaded_audio(url: str) -> Iterator[Path]:
         path.unlink(missing_ok=True)
 
 
+class DownloadedFile(File):
+    """The storage on the local disk moves it instead of writing the whole audio a second time."""
+
+    def temporary_file_path(self) -> str:
+        return str(self.file.name)
+
+
 def _store_episode(source: FeedEpisode, path: Path, podcast_pk: int, editor: AbstractUser | None) -> None:
     title = (source.title or source.guid)[:255]
     slug = slugify(title) or f"episode-{uuid4().hex[:8]}"
@@ -303,9 +310,9 @@ def _store_episode(source: FeedEpisode, path: Path, podcast_pk: int, editor: Abs
         user=editor, title=title, duration=timedelta(seconds=source.duration) if source.duration else measured
     )
     file = getattr(audio, audio_format)
-    # Copied before the transaction: a slow storage must not hold the only write lock of SQLite.
+    # Stored before the transaction: a slow storage must not hold the only write lock of SQLite.
     with path.open("rb") as content:
-        file.save(f"{slug[:60]}.{audio_format}", File(content), save=False)
+        file.save(f"{slug[:60]}.{audio_format}", DownloadedFile(content), save=False)
     try:
         audio.size_to_metadata()
         with transaction.atomic():

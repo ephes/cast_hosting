@@ -7,7 +7,8 @@
 - Pages of the Bootstrap 5 theme are German on a German site, and the list of episodes has a
   title in the browser.
 - The player fits on a phone also for episodes that are longer than an hour.
-- `import_feed` counts the episodes of an earlier run in its progress.
+- `import_feed` counts the episodes of an earlier run in its progress and writes the audio to
+  the local disk only once.
 - `import_feed` moves a podcast here from the feed of its old host, with audio, cover and
   unchanged GUIDs. It can run again and goes on after a stop.
 - `/pdcst-login/` signs the editor in with a signed link that works once and for one minute

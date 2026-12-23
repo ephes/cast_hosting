@@ -233,6 +233,15 @@ def test_a_missing_file_does_not_stop_the_others(run, internet, silence):
     assert titles() == ["Folge 1", "Folge 2", "Folge 3"]
 
 
+def test_audio_is_written_to_the_disk_once(run, monkeypatch, tmp_path, silence):
+    moved = []
+    rename = os.rename
+    monkeypatch.setattr(os, "rename", lambda old, new: (moved.append(str(old)), rename(old, new)))
+    run()
+    assert moved.count(str(tmp_path / "import.tmp")) == 3
+    assert [path.read_bytes() for path in (tmp_path / "media/cast_audio").iterdir()] == [silence] * 3
+
+
 def test_an_old_host_that_fails_all_the_time_is_left_alone(run, internet):
     internet[OLD_FEED] = rss(*(item(number + 10) for number in range(10)))
     with pytest.raises(CommandError, match="10 of 10 episodes are missing"):
