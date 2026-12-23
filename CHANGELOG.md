@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The start page of the CMS leads to the first episode, and a new episode starts with a text
+  and a player, because its page has no player without the audio block.
+- Pages of the Bootstrap 5 theme are German on a German site, and the list of episodes has a
+  title in the browser.
+- The player fits on a phone also for episodes that are longer than an hour.
+- `import_feed` counts the episodes of an earlier run in its progress.
 - `import_feed` moves a podcast here from the feed of its old host, with audio, cover and
   unchanged GUIDs. It can run again and goes on after a stop.
 - `/pdcst-login/` signs the editor in with a signed link that works once and for one minute

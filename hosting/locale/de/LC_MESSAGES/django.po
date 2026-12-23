@@ -1,0 +1,167 @@
+msgid ""
+msgstr ""
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A new episode"
+msgstr "Neue Folge"
+
+msgid "Upload the audio file."
+msgstr "Lade die Audiodatei hoch."
+
+msgid "Create the episode: title, audio file and a short text. Choose the audio file twice, once at “Podcast audio” for podcast apps and once in the text for the player on your site."
+msgstr "Lege die Folge an: Titel, Audiodatei und ein kurzer Text. Wähle die Audiodatei zweimal, einmal bei „Podcast audio“ für die Podcast-Apps und einmal im Text für den Player auf deiner Seite."
+
+msgid "Publish it: the arrow next to “Save draft” opens the menu."
+msgstr "Veröffentliche sie: Der Pfeil neben „Entwurf speichern“ öffnet das Menü."
+
+msgid "Upload audio"
+msgstr "Audio hochladen"
+
+msgid "Create episode"
+msgstr "Folge anlegen"
+
+msgid "View your site"
+msgstr "Seite ansehen"
+
+# Texts of the theme cast-bootstrap5, which has no German ones.
+msgid "Read more"
+msgstr "Weiterlesen"
+
+msgid "Read more about"
+msgstr "Weiterlesen:"
+
+msgid "Subscribe"
+msgstr "Abonnieren"
+
+msgid "Feeds"
+msgstr "Feeds"
+
+msgid "Where to listen"
+msgstr "Hier kannst du zuhören"
+
+msgid "Podcast Feeds"
+msgstr "Podcast-Feeds"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "RSS feed"
+msgstr "RSS-Feed"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "Share this post"
+msgstr "Beitrag teilen"
+
+msgid "Share on Fediverse"
+msgstr "Im Fediverse teilen"
+
+msgid "Share on LinkedIn"
+msgstr "Auf LinkedIn teilen"
+
+msgid "Share by email"
+msgstr "Per E-Mail teilen"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Share"
+msgstr "Teilen"
+
+msgid "Return to blog"
+msgstr "Zurück zur Übersicht"
+
+msgid "Link copied"
+msgstr "Link kopiert"
+
+msgid "System"
+msgstr "System"
+
+msgid "Color mode"
+msgstr "Farbmodus"
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "Tags"
+msgstr "Schlagwörter"
+
+msgid "Categories"
+msgstr "Kategorien"
+
+msgid "Search posts"
+msgstr "Suchen"
+
+msgid "Search posts..."
+msgstr "Suchen …"
+
+msgid "Search and filter posts"
+msgstr "Suchen und filtern"
+
+msgid "Finding posts…"
+msgstr "Suche läuft …"
+
+msgid "Matching posts"
+msgstr "Treffer"
+
+msgid "Updating filters…"
+msgstr "Filter werden aktualisiert …"
+
+msgid "Active filters"
+msgstr "Aktive Filter"
+
+msgid "Remove search filter"
+msgstr "Suchfilter entfernen"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "Ordering"
+msgstr "Reihenfolge"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Date (descending)"
+msgstr "Datum (absteigend)"
+
+msgid "Newest first"
+msgstr "Neueste zuerst"
+
+msgid "Oldest first"
+msgstr "Älteste zuerst"
+
+msgid "Remove ordering"
+msgstr "Reihenfolge zurücksetzen"
+
+msgid "Clear all"
+msgstr "Alle entfernen"
+
+msgid "No suggestions."
+msgstr "Keine Vorschläge."
+
+msgid "Suggestions unavailable. You can still search."
+msgstr "Keine Vorschläge verfügbar. Suchen geht trotzdem."
+
+msgid "1 suggestion available."
+msgstr "1 Vorschlag."
+
+msgid "{count} suggestions available."
+msgstr "{count} Vorschläge."
+
+msgid "No posts match the current filter combination."
+msgstr "Zu diesen Filtern gibt es keine Treffer."
+
+msgid "Scroll to top"
+msgstr "Nach oben"
+
+msgid "Apply"
+msgstr "Anwenden"

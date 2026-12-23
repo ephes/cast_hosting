@@ -26,11 +26,13 @@ The site is at <http://localhost:8000/>, the CMS at <http://localhost:8000/cms/>
 
 ## Post an episode
 
-1. **Audio → Add audio** in the CMS: upload the file.
-2. **Pages → your podcast → Add child page → Episode**: enter a title and choose the
-   file under **Podcast audio**. This puts the episode into the feed.
-3. Under **Body** add an *Overview* with a paragraph and an *Audio* block with the same
-   file. The audio block is the player on the page; the body must not be empty.
+The start page of the CMS has buttons for the first two steps.
+
+1. **Upload audio**, also under **Audio → Add audio** in the menu.
+2. **Create episode**, also under **Pages → your podcast → Add child page → Episode**: enter
+   a title and choose the file under **Podcast audio**. This puts the episode into the feed.
+3. Under **Body** write a short text and choose the same file in the *Audio* block. This
+   block is the player on the page.
 4. Publish. The feed is at `/show/feed/podcast/mp3/rss.xml` and is cached for up to
    five minutes.
 

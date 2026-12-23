@@ -1,0 +1,14 @@
+{% load i18n %}
+<section class="w-panel w-mb-10" aria-labelledby="first-steps">
+  <h2 id="first-steps" class="w-h3">{% translate "A new episode" %}</h2>
+  <ol>
+    <li>{% translate "Upload the audio file." %}</li>
+    <li>{% translate "Create the episode: title, audio file and a short text. Choose the audio file twice, once at “Podcast audio” for podcast apps and once in the text for the player on your site." %}</li>
+    <li>{% translate "Publish it: the arrow next to “Save draft” opens the menu." %}</li>
+  </ol>
+  <p>
+    <a class="button" href="{{ audio_url }}">{% translate "Upload audio" %}</a>
+    <a class="button button-secondary" href="{{ episode_url }}">{% translate "Create episode" %}</a>
+    <a class="button button-secondary" href="{{ podcast.full_url }}">{% translate "View your site" %}</a>
+  </p>
+</section>

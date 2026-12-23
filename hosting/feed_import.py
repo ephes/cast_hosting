@@ -104,13 +104,14 @@ def import_feed(url: str, report: Report, *, limit: int | None = None, dry_run: 
 
     editor = get_user_model().objects.filter(is_superuser=True).order_by("pk").first()
     cover_problem = _take_over_podcast(feed, podcast.pk, editor, report)
-    imported, problems = _take_over_episodes(wanted, podcast.pk, editor, report)
+    imported, problems = _take_over_episodes(wanted, there, podcast.pk, editor, report)
     rotate_feed_cache_generation()  # show the episodes in the feed at once
     summary = _summary(imported, there, left_out, "imported")
+    total = there + len(wanted)
     if missing := len(wanted) - imported:
-        again = f"{missing} of {len(wanted)} episodes are missing, start the import again to fetch them. "
+        again = f"{missing} of {total} episodes are missing, start the import again to fetch them. "
         summary = (again + " ".join(problems[:5]))[:MESSAGE_LENGTH]
-    report("episodes", "failed" if missing else "ok", summary, imported, len(wanted))
+    report("episodes", "failed" if missing else "ok", summary, there + imported, total)
     if missing or cover_problem:
         raise ImportFailed(summary if missing else cover_problem)
 
@@ -249,20 +250,24 @@ def _add_cover(podcast: Podcast, cover: ContentFile, editor: AbstractUser | None
 # THE EPISODES
 # ----------------------------------------------------------------------------
 def _take_over_episodes(
-    episodes: list[FeedEpisode], podcast_pk: int, editor: AbstractUser | None, report: Report
+    episodes: list[FeedEpisode], there: int, podcast_pk: int, editor: AbstractUser | None, report: Report
 ) -> tuple[int, list[str]]:
-    """Import the episodes and return how many there are now and what went wrong."""
+    """Import the episodes and return how many are new and what went wrong.
+
+    ``there`` episodes came with an earlier run; the progress counts them, so that it goes on where that one stopped.
+    """
     imported = in_a_row = 0
     problems: list[str] = []
-    for number, episode in enumerate(episodes):
-        report("episodes", "running", episode.title[:200], number, len(episodes))
+    total = there + len(episodes)
+    for number, episode in enumerate(episodes, start=there):
+        report("episodes", "running", episode.title[:200], number, total)
         if shutil.disk_usage(settings.DATA_DIR).free < MIN_FREE_BYTES:
             problems.append("The server has not enough free space.")
             break
         try:
             with _downloaded_audio(episode.audio_url) as path:
                 # Another sign of life, because storing a large file can take minutes as well.
-                report("episodes", "running", episode.title[:200], number, len(episodes))
+                report("episodes", "running", episode.title[:200], number, total)
                 with _stop_waits():
                     _store_episode(episode, path, podcast_pk, editor)
             imported += 1

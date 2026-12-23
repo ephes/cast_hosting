@@ -161,7 +161,7 @@ def test_a_second_run_changes_nothing(run, internet):
     Episode.objects.get(title="Folge 1").unpublish()
     internet.loaded.clear()
 
-    assert run().splitlines()[-1] == "episodes: 0 episodes imported, 3 already there."
+    assert run().splitlines()[-1] == "episodes 3/3: 0 episodes imported, 3 already there."
 
     assert internet.loaded == []
     assert titles() == ["Vom Kunden umbenannt", "Folge 3"]
@@ -332,7 +332,7 @@ def test_a_cover_with_too_many_pixels(run, monkeypatch):
 
 
 def test_progress_for_the_hosting(run, internet):
-    del internet["https://old.example.com/2.mp3"]
+    lost = internet.pop("https://old.example.com/2.mp3")
     out = io.StringIO()
     with pytest.raises(CommandError):
         call_command("import_feed", OLD_FEED, progress_json=True, stdout=out)
@@ -351,6 +351,13 @@ def test_progress_for_the_hosting(run, internet):
         ("episodes", "failed", 2, 3),
     ]
     assert steps[1]["message"] == "Altfunk: 3 episodes"
+
+    # The next run counts on from there.
+    internet["https://old.example.com/2.mp3"] = lost
+    out = io.StringIO()
+    call_command("import_feed", OLD_FEED, progress_json=True, stdout=out)
+    steps = [json.loads(line) for line in out.getvalue().splitlines()][-2:]
+    assert [(step["state"], step["current"], step["total"]) for step in steps] == [("running", 2, 3), ("ok", 3, 3)]
 
 
 def test_an_unexpected_error_ends_the_current_step(run, monkeypatch):
