@@ -8,14 +8,17 @@ import fcntl
 import io
 import json
 import logging
+import os
 import shutil
 import signal
 import subprocess
+import time
 import warnings
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
+from typing import BinaryIO
 from uuid import uuid4
 
 from cast import appsettings
@@ -48,6 +51,9 @@ COVER_MAX_PIXELS = 6000 * 6000
 COVER_SECONDS = 60
 MIN_FREE_BYTES = 5 * 1024**3  # the disk belongs to all instances of the host
 MAX_FAILURES_IN_A_ROW = 5
+# Written at full speed, a long podcast fills the cache of the disk, and every site of the host waits for it.
+WRITE_BYTES_PER_SECOND = 10 * 1024**2
+WRITE_BLOCK = 4 * 1024**2
 MESSAGE_LENGTH = 900
 
 EXPLICIT = {"yes": 1, "no": 2, "clean": 3}  # the choices of django-cast
@@ -289,10 +295,34 @@ def _downloaded_audio(url: str) -> Iterator[Path]:
     try:
         with path.open("wb") as output:
             max_bytes = int(appsettings.CAST_AUDIO_UPLOAD_MAX_BYTES)
-            download(url, output, max_bytes=max_bytes, seconds=AUDIO_SECONDS)
+            writer = SteadyWriter(output)
+            download(url, writer, max_bytes=max_bytes, seconds=AUDIO_SECONDS)
+            writer.settle()
         yield path
     finally:
         path.unlink(missing_ok=True)
+
+
+class SteadyWriter:
+    """Writes in small blocks that are on the disk before the next one, and no faster than others can bear."""
+
+    def __init__(self, file: BinaryIO) -> None:
+        self.file = file
+        self.waiting = 0  # bytes that may not be on the disk yet
+        self.since = time.monotonic()
+
+    def write(self, data: bytes) -> int:
+        self.waiting += len(data)
+        written = self.file.write(data)
+        if self.waiting >= WRITE_BLOCK:
+            self.settle()
+        return written
+
+    def settle(self) -> None:
+        self.file.flush()
+        os.fsync(self.file.fileno())
+        time.sleep(max(0.0, self.since + self.waiting / WRITE_BYTES_PER_SECOND - time.monotonic()))
+        self.waiting, self.since = 0, time.monotonic()
 
 
 class DownloadedFile(File):

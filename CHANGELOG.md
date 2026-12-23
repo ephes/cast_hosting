@@ -22,7 +22,8 @@
 - The player fits on a phone also for episodes that are longer than an hour, from 320 pixels
   on (`CAST_AUDIO_PLAYER_COMPACT_ON_PHONES` of django-cast).
 - `import_feed` counts the episodes of an earlier run in its progress and writes the audio to
-  the local disk only once.
+  the local disk only once, with 10 MB per second at most, so that a long import does not slow
+  down the other sites of the host.
 - `import_feed` moves a podcast here from the feed of its old host, with audio, cover and
   unchanged GUIDs. It can run again and goes on after a stop.
 - `/pdcst-login/` signs the editor in with a signed link that works once and for one minute

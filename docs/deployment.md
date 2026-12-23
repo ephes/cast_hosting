@@ -112,7 +112,9 @@ leave an audio file that no episode uses.
 
 Limits: only public addresses, 20 MB for the feed and the cover, 512 MB
 (`CAST_AUDIO_UPLOAD_MAX_BYTES`) and ten minutes for an audio file. The import stops after
-five failures in a row and when `DATA_DIR` has less than 5 GB of free space.
+five failures in a row and when `DATA_DIR` has less than 5 GB of free space. It writes audio
+with 10 MB per second at most, block by block onto the disk, because it shares the disk with
+the other instances of the host.
 
 ## Login without a password
 

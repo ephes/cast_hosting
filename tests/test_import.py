@@ -242,6 +242,38 @@ def test_audio_is_written_to_the_disk_once(run, monkeypatch, tmp_path, silence):
     assert [path.read_bytes() for path in (tmp_path / "media/cast_audio").iterdir()] == [silence] * 3
 
 
+def test_audio_is_written_steadily(monkeypatch, tmp_path):
+    clock, events = [100.0], []
+
+    def sleep(seconds):
+        events.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(feed_import, "WRITE_BLOCK", 100)
+    monkeypatch.setattr(feed_import, "WRITE_BYTES_PER_SECOND", 100)
+    monkeypatch.setattr(feed_import, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    monkeypatch.setattr(feed_import.os, "fsync", lambda _: events.append((tmp_path / "audio").stat().st_size))
+    with (tmp_path / "audio").open("wb") as file:
+        writer = feed_import.SteadyWriter(file)
+        for _ in range(5):
+            writer.write(b"x" * 50)
+        clock[0] += 5  # a slow old host: no waiting on top, and nothing to catch up on later
+        writer.write(b"x" * 50)
+        writer.write(b"x" * 100)
+    # each block is on the disk before the pause
+    assert events == [100, 1.0, 200, 1.0, 300, 0.0, 400, 1.0]
+    assert (tmp_path / "audio").read_bytes() == b"x" * 400
+
+
+def test_the_rest_of_an_audio_file_counts_as_well(run, internet, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(feed_import, "time", SimpleNamespace(monotonic=lambda: 0.0, sleep=pauses.append))
+    run(limit=2)
+    size = len(internet["https://old.example.com/1.mp3"])
+    assert size < feed_import.WRITE_BLOCK
+    assert pauses == [size / feed_import.WRITE_BYTES_PER_SECOND] * 2
+
+
 def test_an_old_host_that_fails_all_the_time_is_left_alone(run, internet):
     internet[OLD_FEED] = rss(*(item(number + 10) for number in range(10)))
     with pytest.raises(CommandError, match="10 of 10 episodes are missing"):
