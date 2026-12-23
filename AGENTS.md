@@ -5,7 +5,8 @@
 - `config/` holds settings and URLs, `hosting/` the little code of its own: the
   `setup_instance` and `import_feed` commands, the login from the management site, feed
   addresses for local media, media delivery and what makes the CMS simpler for customers
-  (`episodes.py`, `themes.py`, `wagtail_hooks.py`). Podcast features belong into django-cast,
+  (`episodes.py`, `themes.py`, `wagtail_hooks.py`), and the corrections of Wagtail for
+  threads (`threads.py`). Podcast features belong into django-cast,
   looks into the theme packages.
 - `packages/podcast-feed-reader` reads feeds without Django and also runs in other projects
   on Python 3.13. It is the only way to fetch an address that a stranger entered.
@@ -15,6 +16,8 @@
 - `packages/django-shared-parent` runs many sites from one parent process. It holds the separation of
   the customers: every change needs its tests, which run as root in a virtual machine (its README), and
   a new setting that differs between sites needs an entry in `hosting/shared.py`.
+- Sites run with threads, Wagtail's CMS is not made for them. `hosting/threads.py` corrects it; after
+  every update of Wagtail `tests/test_threads.py` says which correction can go or no longer works.
 - This repository is public: no customer names, host details or secrets in code, tests,
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need

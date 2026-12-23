@@ -6,6 +6,8 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import translation
 
+from hosting.threads import fill_registers
+
 # What an instance chooses for itself, see docs/deployment.md. A site that differs in anything else, for example
 # in the kind of its database or media storage, needs a process of its own.
 MAY_DIFFER = {
@@ -25,6 +27,7 @@ MAY_DIFFER = {
 
 def warm_up(client: Client) -> None:
     """Open every kind of page once, as a guest and as the editor, in both languages."""
+    fill_registers()
     podcast = Podcast.objects.get()
     episode = Episode(title="Episode", slug="episode", body=[("overview", [("paragraph", "<p>Text</p>")])])
     podcast.add_child(instance=episode)

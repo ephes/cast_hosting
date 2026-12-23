@@ -5,6 +5,7 @@ class HostingConfig(AppConfig):
     name = "hosting"
 
     def ready(self) -> None:
-        from . import episodes
+        from . import episodes, threads
 
+        threads.correct_wagtail()
         episodes.simplify_editing()

@@ -142,9 +142,13 @@ standard base64. Without it the address does not exist.
 
 With `MEDIA_STORAGE=local` the app delivers the audio itself, and every listener occupies
 a worker until the file is loaded. Two such listeners would block the site above. Then use
-threads instead: `--worker-class gthread --workers 1 --threads 16`. The price is small but
-real: up to version 8.1 Wagtail's editor can mix up texts when two pages are opened at
-exactly the same moment. Sites with many listeners belong on `s3` with the first command.
+threads instead: `--worker-class gthread --workers 1 --threads 16`. Sites with many listeners
+belong on `s3` with the first command.
+
+Wagtail 8.1 is not made for threads: its editor can show the text of another page when two are
+opened at the same moment. `hosting/threads.py` corrects this and two smaller faults, and
+`config/wsgi.py` fills Wagtail's registers before the first thread starts. A server that loads
+the site another way has to call `fill_registers()` itself, as `hosting/shared.py` does.
 
 Health check: `GET /health/` with the host name of the site answers `ok` when the database
 can be read.

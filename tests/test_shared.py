@@ -26,6 +26,7 @@ from django.conf import settings
 from django.core.files.storage import default_storage
 from django.core.mail import EmailMessage
 from django.core.management import call_command
+from wagtail.users.views import groups
 
 call_command("setup_instance", title="Mine", username="editor", stdout=io.StringIO())  # writes the address
 client = Client(headers={"host": "site.example"})
@@ -60,6 +61,8 @@ print(json.dumps({
     "mail": [settings.EMAIL_HOST, settings.EMAIL_HOST_PASSWORD, settings.EMAIL_USE_TLS],
     "s3": getattr(default_storage, "access_key", None),
     "holders": sorted(holders),
+    # One of the registers in hosting.threads, which no page of the warm-up needs.
+    "registers": groups._permission_panel_classes is not None,
 }))
 """
 
@@ -99,6 +102,7 @@ def test_site_has_its_own_values_and_nothing_of_the_template(run):
     assert "https://site.example/" in found["feed"] and "template.example" not in found["feed"]
     assert "Anmelden" in found["login"]
     assert found["sender"] == "noreply@site.example"
+    assert found["registers"]
     assert found["holders"] == []
 
 

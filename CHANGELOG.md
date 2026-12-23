@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Several people can work in the CMS of a site with threads at the same moment. Until now the
+  editor could show, and then save, the text of another page; a draft being saved could let an
+  empty required field through. `hosting/threads.py` corrects Wagtail 8.1 for this.
 - `packages/django-shared-parent` runs many sites from one warm parent process: each site is a
   copy with its own user, files and limits, sleeps without visitors and wakes in about 50 ms.
   `hosting/shared.py` says what may differ between the sites (`docs/deployment.md`, "Many
