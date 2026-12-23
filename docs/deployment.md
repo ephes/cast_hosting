@@ -164,6 +164,26 @@ more.
 
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
 
+## Many sites on one machine
+
+A process of its own takes about 130 MB per site. `packages/django-shared-parent` starts the
+sites as copies of one warm parent process instead: about 17 MB for a site that was just
+opened, 50 MB after a hundred different pages, nothing for one that nobody visits. The user,
+directory and variables of a site stay the same, so a site can move from one way to the other
+at any time. Its README describes the unit, the records and what a taken-over site cannot do.
+
+For the parent, prepare the data directory of an empty site once per release, with
+`SITE_URL=https://template.invalid`: `migrate` and `setup_instance` as above. The parent gets
+the variables of this site and `DJANGO_SETTINGS_MODULE=config.settings`; its options are
+`--project hosting.shared` and the directories. `hosting/shared.py` lists the settings that may
+differ between the sites of a parent. SQLite and the same `MEDIA_STORAGE` for all are required;
+a site with a PostgreSQL database needs a process of its own.
+
+- **Pages for guests** live in the memory of a site and are gone when it sleeps. The first
+  visitor after that waits about 50 ms, the next ones get finished pages again.
+- **S3:** django-storages opens a session for each thread, about 20 MB each. Before sites with
+  S3 share a parent, let the threads of a process share one session.
+
 ## Update, change, remove
 
 - **New release:** `collectstatic` once, then `migrate` and a restart for each instance.

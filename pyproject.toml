@@ -12,6 +12,7 @@ dependencies = [
     "cryptography",
     "django-cast",
     "django-environ",
+    "django-shared-parent",
     "django-storages[s3]",
     "gunicorn>=23",
     "podcast-feed-reader",
@@ -37,6 +38,7 @@ django-cast = { git = "https://github.com/ephes/django-cast", branch = "develop"
 # The themes that are not (or not current) on PyPI.
 cast-react = { git = "https://github.com/ephes/cast-react", tag = "v0.0.13" }
 cast-vue = { git = "https://github.com/ephes/cast-vue", tag = "v0.0.30" }
+django-shared-parent = { path = "packages/django-shared-parent", editable = true }
 podcast-feed-reader = { path = "packages/podcast-feed-reader", editable = true }
 wagtail-guestcache = { path = "packages/wagtail-guestcache", editable = true }
 

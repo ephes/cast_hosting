@@ -99,6 +99,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "django-cast" },
     { name = "django-environ" },
+    { name = "django-shared-parent" },
     { name = "django-storages", extra = ["s3"] },
     { name = "gunicorn" },
     { name = "podcast-feed-reader" },
@@ -123,6 +124,7 @@ requires-dist = [
     { name = "cryptography" },
     { name = "django-cast", git = "https://github.com/ephes/django-cast?branch=develop" },
     { name = "django-environ" },
+    { name = "django-shared-parent", editable = "packages/django-shared-parent" },
     { name = "django-storages", extras = ["s3"] },
     { name = "gunicorn", specifier = ">=23" },
     { name = "podcast-feed-reader", editable = "packages/podcast-feed-reader" },
@@ -578,6 +580,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/94/4b/364fe61a161ead607dc6af311901ba8e62f537f8fdab94b5252cb6efe6d7/django-permissionedforms-0.1.tar.gz", hash = "sha256:4340bb20c4477fffb13b4cc5cccf9f1b1010b64f79956c291c72d2ad2ed243f8", size = 5856, upload-time = "2022-02-28T19:40:27.892Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e6/5b/216157ff053f955b15b9dcdc13bfb6e406666445164fee9e332e141be96d/django_permissionedforms-0.1-py2.py3-none-any.whl", hash = "sha256:d341a961a27cc77fde8cc42141c6ab55cc1f0cb886963cc2d6967b9674fa47d6", size = 5744, upload-time = "2022-02-28T19:40:26.337Z" },
+]
+
+[[package]]
+name = "django-shared-parent"
+version = "0.1.0"
+source = { editable = "packages/django-shared-parent" }
+dependencies = [
+    { name = "django" },
+    { name = "gunicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=6.1" },
+    { name = "gunicorn", specifier = ">=27.0.1,<28" },
 ]
 
 [[package]]

@@ -8,6 +8,8 @@ an empty instance.
 - Podcast page, episodes, comments and feeds from django-cast, edited in the Wagtail CMS
 - Themes: Bootstrap 5 (default), Vue, React, Bootstrap 4 and plain HTML
 - SQLite or PostgreSQL, media on the local disk or in an S3 bucket
+- A process for each site, or many sites from one warm parent process
+  ([docs/deployment.md](docs/deployment.md#many-sites-on-one-machine))
 
 ## Try it
 

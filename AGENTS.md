@@ -12,6 +12,9 @@
 - `packages/wagtail-guestcache` keeps pages for guests in memory. It works for any Wagtail site
   and must not import django-cast; its names are in `presets.py`. Changes need `just
   test-postgres` too. When in doubt whether an answer is the same for everybody, do not keep it.
+- `packages/django-shared-parent` runs many sites from one parent process. It holds the separation of
+  the customers: every change needs its tests, which run as root in a virtual machine (its README), and
+  a new setting that differs between sites needs an entry in `hosting/shared.py`.
 - This repository is public: no customer names, host details or secrets in code, tests,
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need

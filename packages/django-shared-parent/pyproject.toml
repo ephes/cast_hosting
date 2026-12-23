@@ -1,0 +1,25 @@
+[project]
+name = "django-shared-parent"
+version = "0.1.0"
+description = "Many small Django sites from one warm parent process: each with its own user, files and limits, asleep without visitors."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "django>=6.1",
+    "gunicorn>=27.0.1,<28",  # server.py builds on its threaded worker
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sharedparent"]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+target-version = "py314"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

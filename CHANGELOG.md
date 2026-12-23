@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `packages/django-shared-parent` runs many sites from one warm parent process: each site is a
+  copy with its own user, files and limits, sleeps without visitors and wakes in about 50 ms.
+  `hosting/shared.py` says what may differ between the sites (`docs/deployment.md`, "Many
+  sites on one machine").
 - With https the session and CSRF cookies have `__Host-` names: another site below the same
   domain can no longer plant cookies that sign the editor out. Everybody signs in once more.
 - Pages show the author of the podcast instead of the login of the account. A new podcast
