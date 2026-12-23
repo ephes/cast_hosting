@@ -1,5 +1,0 @@
-{
-    "deploy_script": "deploy.sh",
-    "description": "Cast Hosting / Host different domains with one wagtail",
-    "ansible_playbook": "services/cast_hosting/playbook.yml"
-}
