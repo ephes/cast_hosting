@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With https the session and CSRF cookies have `__Host-` names: another site below the same
+  domain can no longer plant cookies that sign the editor out. Everybody signs in once more.
 - `packages/wagtail-guestcache` keeps finished pages in memory for visitors who are not logged
   in. Database triggers (SQLite and PostgreSQL) empty it with every change of the content.
   Instances use it unless `GUESTCACHE=false`; `migrate` creates the triggers, and

@@ -44,6 +44,10 @@ if _site.scheme == "https":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Another site below the same domain can set cookies for the whole domain, and the browser
+    # sends them here too. It accepts a __Host- name only from this very host.
+    SESSION_COOKIE_NAME = "__Host-sessionid"
+    CSRF_COOKIE_NAME = "__Host-csrftoken"
 
 # LOGIN FROM THE MANAGEMENT SITE
 # ----------------------------------------------------------------------------
@@ -111,6 +115,9 @@ TEMPLATES = [
         },
     },
 ]
+
+# Not in a cookie, which would have a name that other sites below the domain can use.
+MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

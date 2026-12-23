@@ -39,6 +39,17 @@ def test_address_and_secret_are_required():
     assert "port than 443" in run("", SITE_URL="https://a.example.com:8443", DJANGO_SECRET_KEY="x").stderr
 
 
+def test_no_other_host_can_set_the_cookies():
+    code = "[settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME]"
+    assert value(code) == ["__Host-sessionid", "__Host-csrftoken"]
+    # Browsers want all three of a __Host- cookie, or they drop it.
+    for kind in ("SESSION", "CSRF"):
+        code = f"[settings.{kind}_COOKIE_SECURE, settings.{kind}_COOKIE_PATH, settings.{kind}_COOKIE_DOMAIN]"
+        assert value(code) == [True, "/", None]
+    local = run("print(settings.SESSION_COOKIE_NAME)", SITE_URL="http://localhost:8000", DJANGO_SECRET_KEY="x")
+    assert local.stdout.strip() == "sessionid", local.stderr
+
+
 def test_sqlite_lets_writers_wait(tmp_path):
     code = """(
         [

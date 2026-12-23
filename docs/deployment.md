@@ -152,6 +152,11 @@ With SQLite every worker or thread keeps its database connection open, so their 
 to be fixed, as in both commands above. An ASGI server or one that starts threads on demand
 would open more and more connections.
 
+With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`.
+Browsers take such a name only from the host itself, so sites below one common domain cannot
+plant cookies for each other. After the change from the earlier names everybody signs in once
+more.
+
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
 
 ## Update, change, remove
