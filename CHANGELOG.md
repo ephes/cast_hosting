@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A `SCRIPT_NAME` header of a visitor has no effect under the shared parent, even if the reverse
+  proxy lets it through. Start gunicorn with `--forwarder-headers=` for the same in a service of
+  its own (`docs/deployment.md`).
 - The cover of the podcast can be uploaded on its page in the CMS, in a window that explains
   Apple's rules, and its categories come from Apple's list instead of JSON. Stored
   categories and the feed stay the same.

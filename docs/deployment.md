@@ -137,10 +137,12 @@ standard base64. Without it the address does not exist.
 ## Run it
 
 ```shell
-.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 4 --timeout 600
+.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 4 --timeout 600 --forwarder-headers=
 ```
 
-Start it in the directory of the code: `gunicorn.conf.py` there chooses the worker.
+Start it in the directory of the code: `gunicorn.conf.py` there chooses the worker. The empty
+`--forwarder-headers=` keeps a visitor from moving the path of a request with a `SCRIPT_NAME`
+header that the reverse proxy lets through. The shared parent sets the same.
 
 With `MEDIA_STORAGE=local` the app delivers the audio itself. Django only decides who gets which
 file and writes the headers; then the worker (`packages/django-shared-parent`,
