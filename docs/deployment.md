@@ -31,6 +31,7 @@ its virtual environment and static files.
 | `S3_CUSTOM_DOMAIN` | address of the bucket | Public host of the files, for example a CDN. |
 | `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, password resets and newsletters send nothing. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `noreply@<host>` | Sender of the mails. |
+| `PDCST_LOGIN_PUBLIC_KEY` | empty | Public key of the management site that may sign the editor in, see [Login without a password](#login-without-a-password). |
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
 | `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
 | `DJANGO_STATIC_ROOT` | `staticfiles/` in the code | Target of `collectstatic`. |
@@ -70,6 +71,62 @@ everything is created or nothing.
 The command can run again at any time, for example in every deploy. It then only copies
 the address and the language to the database. Title, theme and pages stay as the customer left them, a
 chosen password is kept, and there is never a second account.
+
+## Move a podcast here
+
+After `setup_instance`, also while the site is running:
+
+```shell
+.venv/bin/python manage.py import_feed https://old-host.example.com/feed.xml
+```
+
+The command reads the feed of the old host and takes over
+
+- subtitle, description, author, mail address, categories, type and cover of the podcast,
+  as long as nobody has edited the podcast page. Its title stays as it was set up;
+- for each episode the title, date, show notes, length, season, number, type and the audio
+  file. The GUID stays the same, so podcast apps do not load the episode again.
+
+Show notes keep text, simple formatting and links; pictures, players and scripts go. The
+first paragraph is the text in the list of episodes. Chapters, transcripts and people are
+not taken over yet. An episode with M4A, Ogg or Opus audio is in the feed of that format, for
+example `/show/feed/podcast/m4a/rss.xml`.
+
+- `--limit 3` takes only the three newest episodes.
+- `--dry-run` reads the feed, says what would happen and changes nothing.
+- `--progress-json` prints a line of JSON for every step, with `name` (`feed`, `podcast`,
+  `episodes`), `state` (`running`, `ok`, `failed`), `message`, `current` and `total`.
+
+The command can run again at any time. It never changes an episode that is there, and adds
+the ones that are missing, so it also goes on after a stop. It ends with an error when a file
+or the cover could not be loaded; the other episodes are there then. Episodes without audio
+or without a date and those that repeat a GUID are left out and named.
+
+A stop (SIGTERM) ends a download at once, but an episode that is already being stored is
+finished first. That can take minutes with a slow storage; a forced kill in this moment can
+leave an audio file that no episode uses.
+
+Limits: only public addresses, 20 MB for the feed and the cover, 512 MB
+(`CAST_AUDIO_UPLOAD_MAX_BYTES`) and ten minutes for an audio file. The import stops after
+five failures in a row and when `DATA_DIR` has less than 5 GB of free space.
+
+## Login without a password
+
+A management site can sign the customer in with a link to
+`/pdcst-login/?token=<payload>.<signature>`. Both parts are base64url without padding: the
+payload is JSON, the signature is Ed25519 over the ASCII text of the encoded payload.
+
+| Field | Meaning |
+|---|---|
+| `aud` | has to equal `SITE_URL` |
+| `exp` | end in Unix seconds, at most one minute ahead (plus 30 seconds for different clocks) |
+| `jti` | random text; each one works once |
+
+Other fields, such as `iat` and `email`, are ignored.
+
+The link signs in the oldest active superuser, the account that `setup_instance` created, and
+leads to the CMS. `PDCST_LOGIN_PUBLIC_KEY` holds the 32 raw bytes of the public key in
+standard base64. Without it the address does not exist.
 
 ## Run it
 

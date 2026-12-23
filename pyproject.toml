@@ -9,6 +9,7 @@ dependencies = [
     "cast-bootstrap5",
     "cast-react",
     "cast-vue",
+    "cryptography",
     "django-cast",
     "django-environ",
     "django-storages[s3]",

@@ -36,6 +36,15 @@ The site is at <http://localhost:8000/>, the CMS at <http://localhost:8000/cms/>
 
 The theme is under **Settings → Template base directory**.
 
+## Move a podcast here
+
+```shell
+just manage import_feed https://old-host.example.com/feed.xml --limit 3
+```
+
+This copies texts, cover, episodes and audio from the feed of the old host and keeps the
+GUIDs. [More about it](docs/deployment.md#move-a-podcast-here)
+
 ## Run it for customers
 
 [docs/deployment.md](docs/deployment.md) lists all variables and the commands to set

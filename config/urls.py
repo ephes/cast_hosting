@@ -8,6 +8,7 @@ from wagtail.documents import urls as wagtaildocs_urls
 from wagtail.views import serve
 
 from hosting import views
+from hosting.login import pdcst_login
 
 handler400 = defaults.bad_request
 handler403 = defaults.permission_denied
@@ -18,6 +19,7 @@ urlpatterns = [
     # The start page is a Wagtail page; only the Bootstrap 5 theme needs its name.
     path("", serve, {"path": ""}, name="home"),
     path("health/", views.health, name="health"),
+    path("pdcst-login/", pdcst_login, name="pdcst-login"),
     path("admin/", admin.site.urls),
     path("cms/", include(wagtailadmin_urls)),
     path("documents/", include(wagtaildocs_urls)),

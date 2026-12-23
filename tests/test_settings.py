@@ -49,6 +49,14 @@ def test_sqlite_lets_writers_wait(tmp_path):
     assert value(code, DATA_DIR=str(tmp_path)) == ["wal", "IMMEDIATE", False, str(tmp_path / "db.sqlite3")]
 
 
+def test_login_key():
+    code = "len(settings.PDCST_LOGIN_PUBLIC_KEY)"
+    assert value(code) == 0
+    assert value(code, PDCST_LOGIN_PUBLIC_KEY="A" * 43 + "=") == 32
+    for key in ("AAAA", "no base64"):
+        assert "PDCST_LOGIN_PUBLIC_KEY must be" in run("", **REQUIRED, PDCST_LOGIN_PUBLIC_KEY=key).stderr
+
+
 def test_postgres():
     code = '[settings.DATABASES["default"][key] for key in ("ENGINE", "HOST", "NAME", "OPTIONS")]'
     result = value(code, DATABASE_URL="postgres://user:secret@db.example.com/podcast")

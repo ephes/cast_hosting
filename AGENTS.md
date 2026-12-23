@@ -3,8 +3,9 @@
 - One Django project for one podcast per instance. Everything that differs between
   instances is an environment variable, documented in `docs/deployment.md`.
 - `config/` holds settings and URLs, `hosting/` the little code of its own: the
-  `setup_instance` command, feed addresses for local media and media delivery. Podcast
-  features belong into django-cast, looks into the theme packages.
+  `setup_instance` and `import_feed` commands, the login from the management site, feed
+  addresses for local media and media delivery. Podcast features belong into django-cast,
+  looks into the theme packages.
 - `packages/podcast-feed-reader` reads feeds without Django and also runs in other projects
   on Python 3.13. It is the only way to fetch an address that a stranger entered.
 - This repository is public: no customer names, host details or secrets in code, tests,

@@ -3,6 +3,7 @@
 The variables are described in docs/deployment.md.
 """
 
+import base64
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,6 +43,16 @@ if _site.scheme == "https":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# LOGIN FROM THE MANAGEMENT SITE
+# ----------------------------------------------------------------------------
+# Public Ed25519 key of the site that may sign customers in; empty turns it off.
+try:
+    PDCST_LOGIN_PUBLIC_KEY = base64.b64decode(env("PDCST_LOGIN_PUBLIC_KEY", default=""), validate=True)
+except ValueError:
+    PDCST_LOGIN_PUBLIC_KEY = b"invalid"
+if len(PDCST_LOGIN_PUBLIC_KEY) not in {0, 32}:
+    raise ImproperlyConfigured("PDCST_LOGIN_PUBLIC_KEY must be 32 bytes in base64.")
 
 # APPS
 # ----------------------------------------------------------------------------
@@ -202,6 +213,8 @@ LOGGING = {
 WAGTAIL_SITE_NAME = _site.hostname
 # Editors cannot update Wagtail, so do not ask its server for new releases.
 WAGTAIL_ENABLE_UPDATE_CHECK = False
+# django-cast has no addresses with umlauts: one such episode would break the whole feed.
+WAGTAIL_ALLOW_UNICODE_SLUGS = False
 WAGTAILIMAGES_MAX_UPLOAD_SIZE = 30 * 1024 * 1024
 
 CAST_CUSTOM_THEMES = [

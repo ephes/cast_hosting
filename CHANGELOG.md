@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `import_feed` moves a podcast here from the feed of its old host, with audio, cover and
+  unchanged GUIDs. It can run again and goes on after a stop.
+- `/pdcst-login/` signs the editor in with a signed link that works once and for one minute
+  (`PDCST_LOGIN_PUBLIC_KEY`).
+- Episodes with umlauts in the title no longer get an address that breaks the feed.
 - `packages/podcast-feed-reader` fetches and reads the podcast feeds of other hosts, with
   protection against internal addresses, huge files and hostile XML.
 - Rebuilt from scratch: one podcast per instance on current django-cast, Wagtail 8.1 and
