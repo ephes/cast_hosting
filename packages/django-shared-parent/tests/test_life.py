@@ -1,22 +1,18 @@
 """Waking, sleeping, limits, crashes and moving."""
 
+import http.client
 import json
 import os
 import signal
 import socket
-import subprocess
 import threading
 import time
+import urllib.error
 from pathlib import Path
 
 import pytest
 from conftest import PORT, Site
-from test_isolation import wait_until
-
-
-def awake(site: Site) -> bool:
-    """Whether the site has a process, without waking it."""
-    return subprocess.run(["pgrep", "--uid", str(site.uid)], capture_output=True).returncode == 0
+from test_isolation import awake, wait_until
 
 
 def test_each_site_has_its_own_values(parent, alice, bob):
@@ -77,6 +73,52 @@ def test_more_sites_than_may_be_awake(make_parent):
     for thread in threads:
         thread.join()
     assert len(answers) == 6
+
+
+def test_an_open_connection_without_a_request_keeps_no_place(make_parent, alice, bob):
+    """A proxy keeps connections open for later."""
+    make_parent(alice, bob, options=("--max-awake=1",))
+    proxy = http.client.HTTPConnection("127.0.0.1", alice.port, timeout=8)
+    proxy.request("GET", "/", headers={"Host": f"{alice.name}.example"})
+    assert proxy.getresponse().read().decode().startswith(alice.name)
+    before = time.monotonic()
+    assert bob.get().startswith(bob.name)
+    assert time.monotonic() - before < 1
+    proxy.close()
+
+
+def test_who_waits_too_long_is_told_to_come_back(make_parent, alice, bob):
+    make_parent(alice, bob, options=("--max-awake=1", "--patience=1"))
+    busy = threading.Thread(target=lambda: bob.get("/slow/?seconds=4"))
+    busy.start()
+    time.sleep(0.5)
+    for data in (None, b"x" * 100_000):
+        before = time.monotonic()
+        with pytest.raises(urllib.error.HTTPError) as error:
+            alice.get(data=data)
+        assert error.value.code == 503 and error.value.headers["Retry-After"] == "10"
+        assert "neu laden" in error.value.read().decode()
+        assert time.monotonic() - before < 1.5
+    busy.join()
+    assert alice.get().startswith(alice.name)
+    time.sleep(1.5)
+    assert alice.get().startswith(alice.name)
+
+
+@pytest.mark.parametrize("patience", [1, 3])
+def test_visitors_of_a_broken_site_do_not_wait_for_ever(make_parent, alice, bob, patience):
+    """The time to start and to rest (two seconds) counts, however often the site tries."""
+    make_parent(alice, bob, options=(f"--patience={patience}",))
+    alice.write_env(STRUCTURE="other")
+    for _ in range(2):
+        before = time.monotonic()
+        with pytest.raises(urllib.error.HTTPError) as error:
+            alice.get()
+        assert error.value.code == 503
+        assert time.monotonic() - before < patience + 0.7
+    alice.write_env()
+    time.sleep(patience + 2.5)  # who comes later has nothing to do with who was turned away
+    assert alice.get().startswith(alice.name)
 
 
 def test_a_site_that_does_not_start_disturbs_nobody(parent, alice, bob):

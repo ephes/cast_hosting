@@ -12,6 +12,7 @@ class Options:
     hide: tuple[Path, ...] = ()
     max_awake: int = 20
     idle: float = 300
+    patience: float = 10
     threads: int = 4
     memory_max: str = "768M"
     pids_max: int = 128
@@ -27,6 +28,7 @@ class Options:
         add("--hide", type=Path, action="append", default=[], help="directory that sites see empty (repeatable)")
         add("--max-awake", type=int, default=cls.max_awake, help="sites that run at the same time (%(default)s)")
         add("--idle", type=float, default=cls.idle, help="seconds without a request until a site sleeps (%(default)s)")
+        add("--patience", type=float, default=cls.patience, help="seconds until a visitor gets a 503 (%(default)s)")
         add("--threads", type=int, default=cls.threads, help="requests a site answers at the same time (%(default)s)")
         add("--memory-max", default=cls.memory_max, help="for each site (%(default)s)")
         add("--pids-max", type=int, default=cls.pids_max, help="processes and threads for each site (%(default)s)")

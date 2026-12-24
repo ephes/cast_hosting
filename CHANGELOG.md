@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Many sites under the shared parent that are visited at the same moment no longer keep each other waiting. Behind a
+  proxy each site kept its place two seconds longer than needed, so more than 20 visited sites
+  had waits of many seconds although the processors had nothing to do. Whoever waits longer than ten seconds for a
+  place (`--patience`), or for a site that breaks down, now gets a 503 with `Retry-After` instead of waiting without end.
 - Audio, video, transcripts and images of drafts are no longer open to everybody who knows the
   address. With files on the local disk only the editors get them until a page with them is
   published; everything published stays open as before (`docs/deployment.md`, "Files of drafts").

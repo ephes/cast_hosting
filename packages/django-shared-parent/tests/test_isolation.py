@@ -28,6 +28,11 @@ def status(pid: int) -> dict[str, str]:
     return {name: value.strip() for name, _, value in (line.partition(":") for line in lines)}
 
 
+def awake(site) -> bool:
+    """Whether the site has a process, without waking it."""
+    return subprocess.run(["pgrep", "--uid", str(site.uid)], capture_output=True).returncode == 0
+
+
 def wait_until(condition, seconds: float = 10) -> bool:
     end = time.monotonic() + seconds
     while not (found := condition()) and time.monotonic() < end:
@@ -79,6 +84,58 @@ attempt(lambda: listen({bob.port}))
 attempt(lambda: listen({bob.port + 50}))
 """)
     assert result.splitlines() == ["refused PermissionError"] * 2
+
+
+def turned_away(make_parent, alice, bob, secret: str, before=lambda: None):
+    """Alice's site sleeps and has no place to start, and visitors of hers are sent away."""
+    parent = make_parent(alice, bob, options=("--max-awake=1", "--patience=1"))
+    alice.get()
+    before()
+    bob.get()
+    assert wait_until(lambda: not awake(alice))
+    host = ("-H", f"Host: {bob.name}.example")
+    busy = subprocess.Popen(["curl", "-s", "-o", "/dev/null", *host, f"http://127.0.0.1:{bob.port}/slow/?seconds=4"])
+    time.sleep(0.5)
+    form = ("--data", secret * 1000)
+    visitor = ["curl", "-s", "-m", "3", "-i", *form, f"http://127.0.0.1:{alice.port}/"]
+    visitors = [subprocess.Popen(visitor, stdout=subprocess.PIPE) for _ in range(5)]
+    assert all(b" 503 " in visitor.communicate()[0] for visitor in visitors)
+    busy.wait()
+    return parent
+
+
+def test_1_the_parent_keeps_nothing_of_a_visitor_it_turns_away(make_parent, alice, bob):
+    """All sites are copies of its memory."""
+    secret = uuid.uuid4().hex
+    pid = turned_away(make_parent, alice, bob, secret).pid
+    searched = 0
+    with open(f"/proc/{pid}/mem", "rb", 0) as memory:
+        for line in Path(f"/proc/{pid}/maps").read_text().splitlines():
+            area, rights, *_ = line.split()
+            start, end = (int(number, 16) for number in area.split("-"))
+            if rights.startswith("rw"):
+                memory.seek(start)
+                with suppress(OSError):
+                    found = memory.read(end - start)
+                    assert secret.encode() not in found
+                    searched += len(found)
+    assert searched > 1024 * 1024
+
+
+def test_1_a_site_cannot_make_the_parent_wait(make_parent, alice, bob):
+    """The site and the parent share the mode of the port."""
+    block = """
+import os, stat
+for fd in range(3, 5000):
+    try:
+        if stat.S_ISSOCK(os.fstat(fd).st_mode):
+            os.set_blocking(fd, True)
+    except OSError:
+        pass
+"""
+    turned_away(make_parent, alice, bob, "x", lambda: alice.attack(block))
+    assert bob.get().startswith(bob.name)
+    assert alice.get().startswith(alice.name)
 
 
 # 2. FILES AND DATABASES OF OTHERS

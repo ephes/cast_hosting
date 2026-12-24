@@ -46,6 +46,8 @@ def serve(application: Callable, listener: int, state_fd: int, idle: float, thre
         "threads": threads,
         "timeout": 600,
         "graceful_timeout": GRACEFUL_SECONDS,
+        # The proxy would hold on to a connection nobody uses, and the site would seem to be needed.
+        "keepalive": 0,
         "control_socket_disable": True,
         "forwarder_headers": "",  # by default the proxy may pass on SCRIPT_NAME, which moves the path of a request
         "user": os.getuid(),  # gunicorn took those of the parent as its defaults

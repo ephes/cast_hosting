@@ -1,7 +1,7 @@
 """The parent: holds the ports, starts a site when a visitor comes, and does nothing else.
 
-It answers no request and reads nothing that a site wrote except the 16 bytes of ``state``. It knows its sites
-only by their ports.
+It serves no page and reads nothing that a site wrote except the 16 bytes of ``state``. It knows its sites
+only by their ports. Visitors whose site cannot start in time get ``COME_BACK`` from it, whatever they asked for.
 """
 
 import os
@@ -13,12 +13,23 @@ import time
 import traceback
 from collections import deque
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 
 from . import child, state, systemd
 from .options import Options
 
 REST = 2.0  # seconds until a site that broke down may start again
+BACKLOG = 2048  # visitors that can wait at the port of a site
+RETRY = 10  # seconds until a visitor who was turned away should come back
+COME_BACK = (
+    "HTTP/1.1 503 Service Unavailable\r\n"
+    f"Retry-After: {RETRY}\r\nCache-Control: no-store\r\n"
+    "Content-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"
+    '<!doctype html><meta name="viewport" content="width=device-width"><title>503</title>'
+    "<p>Diese Seite ist gerade überlastet. Bitte in einigen Sekunden neu laden."
+    '<p lang="en">This site is busy at the moment. Please reload in a few seconds.'
+).encode()
 GRACE = 35.0  # for running requests at the end, a little longer than the site gives itself; then it is killed
 
 # Gets the environment of the site, its listening socket, its state and after how many quiet seconds to end.
@@ -33,6 +44,8 @@ class Site:
     state: int = -1
     ends_by: float = 0.0  # was asked to end and is killed at this time
     rests_until: float = 0.0  # broke down
+    called: float = 0.0  # when the visitor came for whom the site has to start
+    untouched: tuple[int, int] = (0, 0)  # what the state holds until the site answers somebody
 
 
 def log(message: str) -> None:
@@ -45,7 +58,7 @@ def listen(port: int) -> int:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
         listener.bind(("127.0.0.1", port))
-        listener.listen(2048)
+        listener.listen(BACKLOG)
         listener.setblocking(False)
         return listener.detach()
 
@@ -104,6 +117,23 @@ class Parent:
         if site.listener not in self.selector.get_map():
             self.selector.register(site.listener, selectors.EVENT_READ, site)
 
+    def turn_away(self, site: Site) -> None:
+        """Tell all who wait at the port of a site to come back later."""
+        with socket.socket(fileno=os.dup(site.listener)) as listener:
+            listener.setblocking(False)  # the site may have changed that
+            for _ in range(BACKLOG):  # not for ever, should somebody flood the port
+                try:
+                    visitor, _ = listener.accept()
+                except OSError:  # nobody is left
+                    return
+                with visitor, suppress(OSError):
+                    visitor.setblocking(False)
+                    visitor.send(COME_BACK)
+                    visitor.shutdown(socket.SHUT_WR)
+                    # With something unread, Linux would take the answer back. MSG_TRUNC: it throws the bytes away
+                    # itself, so nothing of a visitor gets into the memory that all sites are copied from.
+                    visitor.recv(1024 * 1024, socket.MSG_TRUNC)
+
     def unwatch(self, site: Site) -> None:
         if site.listener in self.selector.get_map():
             self.selector.unregister(site.listener)
@@ -115,6 +145,7 @@ class Parent:
         try:
             self.limits.prepare(site.port)
             site.state = state.create()
+            site.untouched = state.read(site.state)
             site.pid = os.fork()
             if site.pid == 0:
                 self.run_child(site, signals)
@@ -171,6 +202,8 @@ class Parent:
             if not pid:
                 continue
             self.limits.kill(site.port)
+            if state.read(site.state) != site.untouched:
+                site.called = 0.0  # it did start
             os.close(site.state)
             asked, site.pid, site.state, site.ends_by = bool(site.ends_by), 0, -1, 0.0
             if self.leaving.get(site.port) is site:
@@ -222,6 +255,7 @@ class Parent:
                 else:
                     self.unwatch(key.data)
                     self.waiting.append(key.data)
+                    key.data.called = key.data.called or time.monotonic()
             self.step()
         self.stop()
 
@@ -230,6 +264,7 @@ class Parent:
         if self.waiting:
             return 0.05
         times = [site.rests_until for site in self.sites.values()] + [site.ends_by for site in self.running()]
+        times += [site.called + self.options.patience for site in self.sites.values() if site.called and not site.pid]
         soonest = min(filter(None, times), default=None)
         waits = None if soonest is None else max(0.01, soonest - time.monotonic())
         return min(1.0, waits or 1.0) if self.missing else waits
@@ -243,6 +278,10 @@ class Parent:
             if site.rests_until and site.rests_until <= now:
                 site.rests_until = 0.0
                 self.watch(site)
+            if site.called and not site.pid and now >= site.called + self.options.patience:
+                self.turn_away(site)
+                # While it waits or rests, nobody tells who comes next.
+                site.called = now if site.rests_until or site in self.waiting else 0.0
         awake = len(self.running())
         while self.waiting and awake < self.options.max_awake:
             self.start(self.waiting.popleft())

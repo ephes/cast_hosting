@@ -31,7 +31,8 @@ What remains:
   hashes. Who has taken over one site knows more about the others than with separate processes, and can use a second
   hole there more easily.
 - The parent runs as root and has loaded the project. The code of the project and its packages is trusted, as it
-  is when root installs it. The parent answers no request.
+  is when root installs it. The parent serves no page. It tells visitors who waited too long to come back, and lets
+  the kernel throw away what they sent.
 - Sites reach the network, also other services on `127.0.0.1`, like every local user.
 - A hole in the Linux kernel is a way out, as with every separation by users.
 
@@ -87,6 +88,7 @@ The environment is that of the template site, with `DJANGO_SETTINGS_MODULE` and 
 | `--template` | Data directory of an empty site, for the warm-up. It must not hold anything of a customer. |
 | `--hide` | A directory that sites see empty. Give those with the data and the records of all sites. |
 | `--max-awake` | Sites that run at the same time (20). If more are needed, the one that was quiet for the longest time goes to sleep, and new visitors wait until there is room. **Memory: this number times what a site needs.** |
+| `--patience` | Seconds a visitor waits for a site that cannot start, because all places are taken or it breaks down (10). Then the parent answers 503 with `Retry-After`, and the site keeps its place among those that wait. |
 | `--idle` | Seconds without a request until a site sleeps (300), 0 for never. |
 | `--threads`, `--memory-max`, `--pids-max` | For each site (4, 768M, 128). |
 
@@ -108,10 +110,13 @@ that decides who gets which file, as the user of the site. A site with a service
 ## Limits
 
 - Settings that connect at import, or packages that start threads at import, do not work with a copied process.
-- An audio file or another long answer keeps a site awake. Files (`FileResponse`) do not keep a thread, see below;
-  other long answers do, as with gunicorn.
+- An audio file or another long answer keeps a site awake, and with it one of the places of `--max-awake`: choose
+  that number above the number of sites that have listeners at the same moment. Files (`FileResponse`) do not keep
+  a thread, see below; other long answers do, as with gunicorn.
 - Whoever still loads something 30 seconds after a site was asked to move, or the parent to restart, is cut off, as
   with gunicorn. Podcast apps go on where they stopped.
+- Sites close every connection after the answer. A proxy likes to keep connections for later, and each would
+  hold the place of a site that nobody visits.
 - What a process keeps in memory, for example `wagtail-guestcache`, is gone when the site sleeps.
 
 ## Tests
