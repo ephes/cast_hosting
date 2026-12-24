@@ -89,20 +89,20 @@ The command reads the feed of the old host and takes over
 - subtitle, description, author, mail address, categories, type and cover of the podcast,
   as long as nobody has edited the podcast page. Its title stays as it was set up;
 - for each episode the title, date, show notes, length, season, number, type and the audio
-  file. The GUID stays the same, so podcast apps do not load the episode again.
+  file. The GUID stays the same, so podcast apps do not load the episode again;
+- after that the chapters, transcripts and people of the episodes, see below.
 
 Show notes keep text, simple formatting and links; pictures, players and scripts go. The
-first paragraph is the text in the list of episodes. Chapters, transcripts and people are
-not taken over yet. An episode with M4A, Ogg or Opus audio is in the feed of that format, for
+first paragraph is the text in the list of episodes. An episode with M4A, Ogg or Opus audio is in the feed of that format, for
 example `/show/feed/podcast/m4a/rss.xml`.
 
 - `--limit 3` takes only the three newest episodes.
 - `--dry-run` reads the feed, says what would happen and changes nothing.
 - `--progress-json` prints a line of JSON for every step, with `name` (`feed`, `podcast`,
-  `episodes`), `state` (`running`, `ok`, `failed`), `message`, `current` and `total`.
+  `episodes`, `extras`), `state` (`running`, `ok`, `failed`), `message`, `current` and `total`.
 
-The command can run again at any time. It never changes an episode that is there, and adds
-the ones that are missing, so it also goes on after a stop. It ends with an error when a file
+The command can run again at any time. It never changes what an episode has, and adds the
+episodes, chapters, transcripts and people that are missing, so it also goes on after a stop. It ends with an error when a file
 or the cover could not be loaded; the other episodes are there then. Episodes without audio
 or without a date and those that repeat a GUID are left out and named.
 
@@ -110,9 +110,36 @@ A stop (SIGTERM) ends a download at once, but an episode that is already being s
 finished first. That can take minutes with a slow storage; a forced kill in this moment can
 leave an audio file that no episode uses.
 
-Limits: only public addresses, 20 MB for the feed and the cover, 512 MB
-(`CAST_AUDIO_UPLOAD_MAX_BYTES`) and ten minutes for an audio file. The import stops after
-five failures in a row and when `DATA_DIR` has less than 5 GB of free space. It writes audio
+### Chapters, transcripts and people
+
+- **Chapters** come from the feed (`psc:chapters`) or its JSON file (`podcast:chapters`), which
+  usually has the links too. Pictures of chapters stay behind: they are only addresses at the old host.
+- **Transcripts** (`podcast:transcript`): the site stores three formats, for its player, for apps
+  and for its page with the text. All three are made from one file of the old host, which is the
+  WebVTT if there is one, then JSON, then SRT. HTML and plain text have no times and cannot be used.
+- **People** (`podcast:person`) with name, role, link and picture. The same name is the same
+  person, whatever the capitals. An episode without people has those of the podcast, as the format
+  says. Only hosts and guests come along, because django-cast knows no other roles.
+- The names of speakers in a transcript are visible if they belong to a person of the episode;
+  "Eva" is enough for "Eva Alt" if nobody else fits. The editor assigns the others under
+  **More → Transcripts**.
+
+An episode gets only a kind that it has nothing of. So the command also completes a site that
+moved before it could do this, and what the customer changed stays; chapters, a transcript, all the
+people of an episode or the picture of a person come back though if somebody deleted them and the
+import runs again. (To hide a person use its **Visible** field.) People are part of the page, so an
+episode with an unpublished draft gets them only after that is published, and one that is offline
+not at all.
+
+What cannot be loaded does not stop the move and is no error: the step `extras` ends with
+`failed`, says how much is missing and names the first five cases, and the next run tries again.
+After five timeouts in a row the old host gets no more questions of that kind.
+
+### Limits
+
+Only public addresses, 20 MB for the feed and each picture, 10 MB for a transcript, 2 MB for a
+file with chapters, 512 MB (`CAST_AUDIO_UPLOAD_MAX_BYTES`) and ten minutes for an audio file. The
+import of the audio stops after five failures in a row and when `DATA_DIR` has less than 5 GB of free space. It writes audio
 with 10 MB per second at most, block by block onto the disk, because it shares the disk with
 the other instances of the host.
 

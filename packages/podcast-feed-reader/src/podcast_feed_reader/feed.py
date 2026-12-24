@@ -1,8 +1,10 @@
 """Read the parts of an RSS podcast feed that a move to another host needs."""
 
 import io
+import json
+import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -17,6 +19,9 @@ from .fetch import FeedError, download
 FEED_MAX_BYTES = 20 * 1024 * 1024
 FEED_SECONDS = 60
 MAX_TAGS = 1_000_000  # an element takes much more memory than its text
+CHAPTERS_MAX_BYTES = 2 * 1024 * 1024
+CHAPTERS_SECONDS = 30
+MAX_CHAPTERS = 1000
 
 PREFIXES = {  # in lower case and without a slash at the end, because feeds differ in both
     "": "",
@@ -28,13 +33,34 @@ PREFIXES = {  # in lower case and without a slash at the end, because feeds diff
 }
 AUDIO_SUFFIXES = {".mp3", ".m4a", ".oga", ".ogg", ".opus"}
 EXPLICIT = {"yes": "yes", "true": "yes", "explicit": "yes", "no": "no", "false": "no", "clean": "clean"}
-EXTRAS = {
-    "podcast:chapters": "chapters",
-    "psc:chapters": "chapters",
-    "podcast:transcript": "transcripts",
-    "podcast:person": "people",
-}
-DURATION = re.compile(r"(?:(?:(\d{1,4}):)?(\d{1,4}):)?(\d{1,7})(?:\.\d*)?", re.ASCII)
+HOSTS = {"", "host", "co-host", "cohost", "guest host"}  # without a role it is the host
+DURATION = re.compile(r"(?:(?:(\d{1,4}):)?(\d{1,4}):)?(\d{1,7})(\.\d*)?", re.ASCII)
+
+
+@dataclass(frozen=True)
+class Chapter:
+    start: float  # seconds
+    title: str
+    link: str
+
+
+@dataclass(frozen=True)
+class Transcript:
+    url: str
+    type: str  # media type in lower case, such as "text/vtt"
+
+    @property
+    def has_times(self) -> bool:
+        """Only a text with times can go along with the audio."""
+        return self.type not in {"text/html", "text/plain"}
+
+
+@dataclass(frozen=True)
+class Person:
+    name: str
+    role: str  # "host", "guest" or what else the feed says, in lower case
+    link: str
+    image_url: str
 
 
 @dataclass(frozen=True)
@@ -52,7 +78,20 @@ class Episode:
     number: int | None
     type: str  # "full", "trailer", "bonus" or ""
     explicit: str  # "yes", "no", "clean" or ""
-    extras: frozenset[str]  # which of "chapters", "transcripts" and "people" it has
+    chapters: tuple[Chapter, ...]  # those in the feed itself
+    chapters_url: str  # a file with chapters, for read_chapters
+    transcripts: tuple[Transcript, ...]  # the same text in several formats
+    people: tuple[Person, ...]  # of the episode, otherwise those of the podcast
+
+    @property
+    def extras(self) -> frozenset[str]:
+        """Which of "chapters", "transcripts" and "people" it has."""
+        found = {
+            "chapters": self.chapters or self.chapters_url,
+            "transcripts": self.transcripts,
+            "people": self.people,
+        }
+        return frozenset(name for name, values in found.items() if values)
 
 
 @dataclass(frozen=True)
@@ -78,6 +117,31 @@ def read_feed(url: str) -> Feed:
     return parse_feed(content.getvalue(), result.url)
 
 
+def read_chapters(url: str) -> tuple[Chapter, ...]:
+    """Fetch the chapters (podcast:chapters) of an episode, or raise a FeedError."""
+    content = io.BytesIO()
+    result = download(url, content, max_bytes=CHAPTERS_MAX_BYTES, seconds=CHAPTERS_SECONDS)
+    return parse_chapters(content.getvalue(), result.url)
+
+
+def parse_chapters(content: bytes, url: str = "") -> tuple[Chapter, ...]:
+    """Read a JSON file with chapters. ``url`` is its own address, for relative addresses in it."""
+    try:
+        found = json.loads(content)["chapters"]
+        # A chapter with "toc": false is not meant to be seen.
+        entries = [entry for entry in found if entry.get("toc") is not False]
+        if len(entries) > MAX_CHAPTERS:
+            raise ValueError("too many chapters")
+        chapters = [
+            _chapter(_seconds(entry.get("startTime")), entry.get("title"), entry.get("url"), url) for entry in entries
+        ]
+        if entries and not any(chapters):
+            raise ValueError("no usable chapter")
+    except (ValueError, LookupError, TypeError, AttributeError, RecursionError) as problem:
+        raise FeedError("not_chapters", "The file with the chapters cannot be read.") from problem
+    return _in_order(chapters)
+
+
 def parse_feed(xml: bytes, url: str = "") -> Feed:
     """Read a feed. ``url`` is its own address, for relative addresses in it."""
     not_a_feed = FeedError("not_a_feed", "There is no podcast feed (RSS) at this address.")
@@ -95,7 +159,8 @@ def parse_feed(xml: bytes, url: str = "") -> Feed:
     fields = _Fields(channel)
     owner = _Fields(fields.first("itunes:owner"))
     image = fields.attribute("itunes:image", "href") or _Fields(fields.first("image")).text("url")
-    episodes = [_episode(_Fields(item), url) for item in fields.all("item")]
+    people = _people(fields, url)
+    episodes = [_episode(_Fields(item), url, people) for item in fields.all("item")]
     oldest = datetime.min.replace(tzinfo=UTC)
     return Feed(
         title=fields.line("title") or fields.line("itunes:title"),
@@ -124,9 +189,6 @@ class _Fields:
                 prefix = PREFIXES.get(namespace.strip("{/").lower(), "?")
                 self._children.setdefault(prefix + name, []).append(child)
 
-    def __contains__(self, name: str) -> bool:
-        return name in self._children
-
     def all(self, name: str) -> list[Element]:
         return self._children.get(name, [])
 
@@ -145,7 +207,7 @@ class _Fields:
         return "" if element is None else element.get(key, "").strip()
 
 
-def _episode(fields: _Fields, url: str) -> Episode:
+def _episode(fields: _Fields, url: str, regulars: tuple[Person, ...]) -> Episode:
     enclosures = ((_absolute(url, item.get("url", "")), item) for item in fields.all("enclosure"))
     audio_url, audio = next((found for found in enclosures if _is_audio(*found)), ("", None))
     return Episode(
@@ -160,8 +222,68 @@ def _episode(fields: _Fields, url: str) -> Episode:
         number=_number(fields.text("itunes:episode") or fields.text("podcast:episode")),
         type=_one_of(fields.line("itunes:episodeType"), {"full", "trailer", "bonus"}),
         explicit=EXPLICIT.get(fields.line("itunes:explicit").lower(), ""),
-        extras=frozenset(extra for name, extra in EXTRAS.items() if name in fields),
+        chapters=_in_order(
+            _chapter(_start(chapter.get("start", "")), chapter.get("title"), chapter.get("href"), url)
+            for chapter in _Fields(fields.first("psc:chapters")).all("psc:chapter")
+        ),
+        chapters_url=_absolute(url, fields.attribute("podcast:chapters", "url")),
+        transcripts=tuple(
+            Transcript(address, element.get("type", "").partition(";")[0].strip().lower())
+            for element in fields.all("podcast:transcript")
+            if (address := _absolute(url, element.get("url", "")))
+        ),
+        people=_people(fields, url) or regulars,
     )
+
+
+def _people(fields: _Fields, url: str) -> tuple[Person, ...]:
+    people = []
+    for element in fields.all("podcast:person"):
+        role = " ".join(element.get("role", "").lower().split())
+        if name := " ".join("".join(element.itertext()).split()):
+            image = _absolute(url, element.get("img", ""))
+            people.append(
+                Person(name, "host" if role in HOSTS else role, _absolute(url, element.get("href", "")), image)
+            )
+    return tuple(people)
+
+
+def _chapter(start: float | None, title: object, link: object, url: str) -> Chapter | None:
+    # JSON can hold characters that no database stores.
+    title = (
+        " ".join(title.replace("\0", "").encode(errors="ignore").decode().split()) if isinstance(title, str) else ""
+    )
+    if start is None or not title:
+        return None
+    return Chapter(start, title, _absolute(url, link) if isinstance(link, str) else "")
+
+
+def _in_order(chapters: Iterable[Chapter | None]) -> tuple[Chapter, ...]:
+    """Sorted, with one for each time, and none if somebody sends a flood of them."""
+    by_start: dict[float, Chapter] = {}
+    for chapter in chapters:
+        if chapter is not None:
+            by_start.setdefault(chapter.start, chapter)
+    return tuple(by_start[start] for start in sorted(by_start)) if len(by_start) <= MAX_CHAPTERS else ()
+
+
+def _start(text: str) -> float | None:
+    match = DURATION.fullmatch(text.strip())
+    if match is None:
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in match.groups()[:3])
+    return hours * 3600 + minutes * 60 + seconds + float("0" + (match[4] or ".") + "0")
+
+
+def _seconds(value: object) -> float | None:
+    if isinstance(value, str):
+        return _start(value)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        return float(value) if math.isfinite(value) and value >= 0 else None
+    except OverflowError:
+        return None
 
 
 def _is_audio(url: str, enclosure: Element) -> bool:
@@ -205,7 +327,7 @@ def _duration(text: str) -> int | None:
     match = DURATION.fullmatch(text)
     if match is None:
         return None
-    hours, minutes, seconds = (int(part or 0) for part in match.groups())
+    hours, minutes, seconds = (int(part or 0) for part in match.groups()[:3])
     return hours * 3600 + minutes * 60 + seconds or None
 
 

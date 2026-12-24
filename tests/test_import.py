@@ -13,93 +13,16 @@ from cast.models import Audio, Episode, ItunesArtWork, Podcast, Season
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.db import transaction
-from PIL import Image
-from podcast_feed_reader import FeedError, parse_feed
+from podcast_feed_reader import parse_feed
 from wagtail.test.utils.form_data import nested_form_data, rich_text
 
 from hosting import feed_import
 from hosting.feed_import import only_one_import
 from hosting.show_notes import clean_html, split_notes
 
+from .old_host import OLD_FEED, item, rss
+
 FEEDS = Path(__file__).parent.parent / "packages/podcast-feed-reader/tests/feeds"
-OLD_FEED = "https://old.example.com/feed.xml"
-NEW_FEED = "/show/feed/podcast/mp3/rss.xml"
-
-
-def item(number: int, more: str = "", notes: str = "") -> str:
-    return f"""<item><title>Folge {number}</title><guid isPermaLink="false"> alt-{number}
-        </guid><pubDate>Wed, {number:02} Dec 2026 12:00:00 +0100</pubDate>
-        <description><![CDATA[{notes or f"<p>Notizen {number}</p>"}]]></description>
-        <enclosure url="https://old.example.com/{number}.mp3" type="audio/mpeg" length="1"/>
-        <itunes:duration>0:00:{number:02}</itunes:duration>{more}</item>"""
-
-
-def rss(*items: str, channel: str = "") -> bytes:
-    return f"""<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>Altfunk</title>
-        <description>&lt;p&gt;Alles &lt;b&gt;Alte&lt;/b&gt;&lt;script&gt;x&lt;/script&gt;&lt;/p&gt;</description>
-        <itunes:subtitle>Früher</itunes:subtitle><itunes:author>Eva</itunes:author>
-        <itunes:owner><itunes:email>eva@example.com</itunes:email></itunes:owner>
-        <itunes:image href="https://old.example.com/cover"/><itunes:type>serial</itunes:type>
-        <itunes:category text="Arts"><itunes:category text="Design"/></itunes:category>
-        <itunes:explicit>false</itunes:explicit>{channel}{"".join(items)}</channel></rss>""".encode()
-
-
-class Internet(dict):
-    """Addresses with their content; a missing one is a file that the old host does not have."""
-
-    def __init__(self) -> None:
-        self.loaded: list[str] = []
-
-    def read_feed(self, url):
-        if url not in self:
-            raise FeedError("unreachable", "old.example.com answers with the error 404.")
-        return parse_feed(self[url], url)
-
-    def download(self, url, output, *, max_bytes, seconds):
-        self.loaded.append(url)
-        if url not in self:
-            raise FeedError("unreachable", "old.example.com answers with the error 404.")
-        output.write(self[url])
-
-
-@pytest.fixture
-def internet(monkeypatch, settings, tmp_path, silence):
-    settings.DATA_DIR = tmp_path
-    settings.MEDIA_ROOT = tmp_path / "media"
-    monkeypatch.setattr("hosting.feed_import.MIN_FREE_BYTES", 0)
-    internet = Internet()
-    monkeypatch.setattr("hosting.feed_import.read_feed", internet.read_feed)
-    monkeypatch.setattr("hosting.feed_import.download", internet.download)
-    cover = io.BytesIO()
-    Image.new("RGB", (30, 30), "red").save(cover, "PNG")
-    internet["https://old.example.com/cover"] = cover.getvalue()
-    for number in range(1, 10):
-        internet[f"https://old.example.com/{number}.mp3"] = silence
-    internet[OLD_FEED] = rss(item(3), item(2), item(1))
-    return internet
-
-
-@pytest.fixture
-def run(setup_instance, internet):
-    setup_instance()
-
-    def run(**options) -> str:
-        out = io.StringIO()
-        call_command("import_feed", OLD_FEED, **options, stdout=out)
-        return out.getvalue()
-
-    return run
-
-
-@pytest.fixture
-def new_feed(client):
-    def new_feed():
-        client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
-        response = client.get(NEW_FEED)
-        assert response.status_code == 200
-        return parse_feed(response.content, "https://podcast.example.com" + NEW_FEED)
-
-    return new_feed
 
 
 def titles() -> list[str]:
@@ -192,12 +115,12 @@ def test_an_edited_podcast_page_stays_as_it_is(run, internet):
 
 
 def test_a_podcast_page_edited_during_the_download_stays_as_it_is(run, monkeypatch):
-    def edit(url):
+    def edit(url, name):
         edit_podcast(subtitle="Entwurf")
-        return load(url)
+        return load(url, name)
 
-    load = feed_import._load_cover
-    monkeypatch.setattr(feed_import, "_load_cover", edit)
+    load = feed_import.load_image
+    monkeypatch.setattr(feed_import, "load_image", edit)
     run()
     assert Podcast.objects.get().itunes_artwork is None
     assert Podcast.objects.get().get_latest_revision_as_object().subtitle == "Entwurf"
@@ -368,7 +291,7 @@ def test_a_broken_cover_is_reported_after_the_episodes(run, internet, cover):
 
 
 def test_a_cover_with_too_many_pixels(run, monkeypatch):
-    monkeypatch.setattr("hosting.feed_import.COVER_MAX_PIXELS", 899)
+    monkeypatch.setattr("hosting.feed_extras.IMAGE_MAX_PIXELS", 899)
     with pytest.raises(CommandError, match="too many pixels"):
         run()
 

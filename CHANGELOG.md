@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `import_feed` takes over chapters, transcripts and people (`docs/deployment.md`, "Chapters,
+  transcripts and people"). Run it again to complete a podcast that moved before. What cannot be
+  loaded is named in the new step `extras` and does not stop the move.
+- `podcast-feed-reader` reads chapters, transcripts and people of an episode (`chapters`,
+  `chapters_url`, `transcripts`, `people`, `read_chapters`). An episode without people of its own
+  has those of the podcast.
 - A `SCRIPT_NAME` header of a visitor has no effect under the shared parent, even if the reverse
   proxy lets it through. Start gunicorn with `--forwarder-headers=` for the same in a service of
   its own (`docs/deployment.md`).

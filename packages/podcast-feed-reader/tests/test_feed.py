@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from podcast_feed_reader import FeedError, parse_feed
+from podcast_feed_reader import Chapter, FeedError, Person, Transcript, parse_chapters, parse_feed, read_chapters
 
 FEEDS = Path(__file__).parent / "feeds"
 
@@ -216,3 +216,112 @@ def test_too_many_elements(monkeypatch):
     with pytest.raises(FeedError) as caught:
         parse_feed(b"<rss><channel>" + b"<a/>" * 10 + b"</channel></rss>")
     assert caught.value.code == "too_large"
+
+
+PODCASTING = 'xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:psc="http://podlove.org/simple-chapters"'
+
+
+def episodes(*items: str, channel: str = ""):
+    items = "".join(f"<item>{item}</item>" for item in items)
+    xml = f"<rss {PODCASTING}><channel><title>t</title>{channel}{items}</channel></rss>"
+    return parse_feed(xml.encode(), "https://example.com/feed/").episodes
+
+
+def test_chapters_in_the_feed():
+    (episode,) = episodes("""<psc:chapters version="1.2">
+        <psc:chapter start="01:00:01.250" title="Drei"/>
+        <psc:chapter start="0" title=" Eins &amp;
+            los " href="/eins"/>
+        <psc:chapter start="02:30.5" title="Zwei" href="javascript:x"/>
+        <psc:chapter start="0" title="noch einmal"/>
+        <psc:chapter start="soon" title="nie"/><psc:chapter start="9"/>
+        </psc:chapters><podcast:chapters url="chapters.json" type="application/json+chapters"/>""")
+    assert episode.chapters == (
+        Chapter(0, "Eins & los", "https://example.com/eins"),
+        Chapter(150.5, "Zwei", ""),
+        Chapter(3601.25, "Drei", ""),
+    )
+    assert episode.chapters_url == "https://example.com/feed/chapters.json"
+    assert episode.extras == {"chapters"}
+
+
+def test_a_flood_of_chapters_in_the_feed_is_ignored():
+    chapters = "".join(f'<psc:chapter start="{start}" title="t"/>' for start in range(1001))
+    assert episodes(f"<psc:chapters>{chapters}</psc:chapters>")[0].chapters == ()
+
+
+def test_chapters_in_a_file():
+    content = (
+        b"""{"version": "1.2.0", "chapters": [
+        {"startTime": 60.5, "title": "Zwei", "url": "/zwei", "img": "https://example.com/2.jpg"},
+        {"startTime": 0, "title": "Eins\\u0000\\ud800", "toc": true},
+        {"startTime": "120", "title": "Drei", "url": 7},
+        {"startTime": 5, "title": "unsichtbar", "toc": false},
+        {"startTime": -1, "title": "a"}, {"startTime": true, "title": "a"}, {"startTime": NaN, "title": "a"},
+        {"startTime": 1e999, "title": "a"}, {"startTime": null, "title": "a"}, {"startTime": 7, "title": 8},
+        {"title": "a"}, {"startTime": %s, "title": "a"}]}""".replace(b"\\\\", b"\\")
+        % (b"9" * 400)
+    )
+    assert parse_chapters(content, "https://example.com/c.json") == (
+        Chapter(0, "Eins", ""),
+        Chapter(60.5, "Zwei", "https://example.com/zwei"),
+        Chapter(120, "Drei", ""),
+    )
+    assert parse_chapters(b'{"chapters": []}') == ()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"<html>",
+        b"\xff\xfe\xfd",
+        b"[]",
+        b"{}",
+        b'{"chapters": 1}',
+        b'{"chapters": ["a"]}',
+        b'{"chapters": [{"startTime": "soon", "title": "a"}, {"startTime": 1}]}',
+        b"[" * 100_000,
+        b'{"chapters": [{"startTime": ' + b"9" * 5000 + b"}]}",
+        b'{"chapters": [%s]}' % b",".join([b'{"startTime": 1}'] * 1001),
+    ],
+)
+def test_what_is_not_a_file_with_chapters(content):
+    with pytest.raises(FeedError) as error:
+        parse_chapters(content)
+    assert error.value.code == "not_chapters"
+
+
+def test_chapters_have_the_protection_of_downloads():
+    with pytest.raises(FeedError) as error:
+        read_chapters("http://127.0.0.1/chapters.json")
+    assert error.value.code == "unsafe_address"
+
+
+def test_transcripts():
+    (episode,) = episodes(
+        '<podcast:transcript url="/1.vtt" type="Text/VTT; charset=utf-8"/><podcast:transcript type="text/html"/>'
+        '<podcast:transcript url="file:///etc/passwd" type="text/plain"/><podcast:transcript url="/1"/>'
+    )
+    assert episode.transcripts == (
+        Transcript("https://example.com/1.vtt", "text/vtt"),
+        Transcript("https://example.com/1", ""),
+    )
+    assert [Transcript("", kind).has_times for kind in ("text/vtt", "text/html", "text/plain")] == [True, False, False]
+
+
+def test_people_of_an_episode_replace_those_of_the_podcast():
+    regulars = '<podcast:person role="Co-Host" href="/eva" img="/eva.jpg"> Eva\n Alt </podcast:person>'
+    guest, usual = episodes(
+        '<podcast:person role=" GUEST ">Ben</podcast:person><podcast:person>Eva Alt</podcast:person>'
+        '<podcast:person role="Audio  Editor" img="data:x">Ada</podcast:person><podcast:person> </podcast:person>',
+        "",
+        channel=regulars,
+    )
+    assert guest.people == (
+        Person("Ben", "guest", "", ""),
+        Person("Eva Alt", "host", "", ""),
+        Person("Ada", "audio editor", "", ""),
+    )
+    assert usual.people == (Person("Eva Alt", "host", "https://example.com/eva", "https://example.com/eva.jpg"),)
+    assert usual.extras == {"people"}

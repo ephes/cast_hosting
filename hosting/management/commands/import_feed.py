@@ -11,8 +11,9 @@ from hosting.feed_import import ImportFailed, import_feed, only_one_import
 
 class Command(BaseCommand):
     help = (
-        "Take over a podcast from the feed of its old host, with audio and cover. "
-        "Safe to run again: episodes that are already there stay as they are, missing ones are added."
+        "Take over a podcast from the feed of its old host, with audio, cover, chapters, transcripts and people. "
+        "Safe to run again: what is already there stays as it is; missing episodes, chapters, transcripts "
+        "and people are added."
     )
 
     def add_arguments(self, parser: ArgumentParser) -> None:

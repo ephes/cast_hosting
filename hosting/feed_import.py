@@ -10,11 +10,9 @@ import json
 import logging
 import os
 import shutil
-import signal
 import subprocess
 import time
-import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -34,33 +32,25 @@ from django.core.files.images import ImageFile
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils.text import slugify
-from PIL import Image as PillowImage
 from podcast_feed_reader import Episode as FeedEpisode
 from podcast_feed_reader import Feed, FeedError, download, read_feed
 from wagtail.images import get_image_model
 
 from .episodes import PLAYER_ID
+from .feed_extras import MESSAGE_LENGTH, Report, load_image, quoted, stop_waits, take_over_extras
 from .show_notes import clean_html, split_notes
 
 logger = logging.getLogger(__name__)
 
 # An order of the hosting ends after 15 minutes without a sign of life.
 AUDIO_SECONDS = 10 * 60
-COVER_MAX_BYTES = 20 * 1024**2
-COVER_MAX_PIXELS = 6000 * 6000
-COVER_SECONDS = 60
 MIN_FREE_BYTES = 5 * 1024**3  # the disk belongs to all instances of the host
 MAX_FAILURES_IN_A_ROW = 5
 # Written at full speed, a long podcast fills the cache of the disk, and every site of the host waits for it.
 WRITE_BYTES_PER_SECOND = 10 * 1024**2
 WRITE_BLOCK = 4 * 1024**2
-MESSAGE_LENGTH = 900
 
 EXPLICIT = {"yes": 1, "no": 2, "clean": 3}  # the choices of django-cast
-COVER_SUFFIXES = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif"}
-
-# Report a step: name, state (running, ok or failed), message, current, total
-Report = Callable[[str, str, str, int | None, int | None], None]
 
 
 class ImportFailed(Exception):
@@ -77,19 +67,6 @@ def only_one_import() -> Iterator[None]:
         yield
 
 
-@contextmanager
-def _stop_waits() -> Iterator[None]:
-    """Let a stop from outside (SIGTERM) take effect only after this block."""
-    stops: list[int] = []
-    before = signal.signal(signal.SIGTERM, lambda number, _frame: stops.append(number))
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGTERM, before)
-        if stops:
-            signal.raise_signal(signal.SIGTERM)
-
-
 def import_feed(url: str, report: Report, *, limit: int | None = None, dry_run: bool = False) -> None:
     """Take over the ``limit`` newest episodes, or all, and the data of the podcast."""
     report("feed", "running", "", None, None)
@@ -102,7 +79,9 @@ def import_feed(url: str, report: Report, *, limit: int | None = None, dry_run: 
 
     podcast = Podcast.objects.first()
     known = _known_guids(podcast) if podcast else set()
-    wanted, left_out, there = _choose(feed.episodes[:limit], known)
+    chosen, left_out = _choose(feed.episodes[:limit])
+    wanted = [episode for episode in chosen if episode.guid not in known]
+    there = len(chosen) - len(wanted)
     if dry_run:
         report("episodes", "ok", _summary(len(wanted), there, left_out, "would be imported"), None, None)
         return
@@ -119,6 +98,8 @@ def import_feed(url: str, report: Report, *, limit: int | None = None, dry_run: 
         again = f"{missing} of {total} episodes are missing, start the import again to fetch them. "
         summary = (again + " ".join(problems[:5]))[:MESSAGE_LENGTH]
     report("episodes", "failed" if missing else "ok", summary, there + imported, total)
+    take_over_extras(chosen, editor, report)
+    rotate_feed_cache_generation()  # and what came along with them
     if missing or cover_problem:
         raise ImportFailed(summary if missing else cover_problem)
 
@@ -130,12 +111,10 @@ def _known_guids(podcast: Podcast) -> set[str]:
     return guids
 
 
-def _choose(episodes: tuple[FeedEpisode, ...], known: set[str]) -> tuple[list[FeedEpisode], list[str], int]:
-    """The episodes to import, why others cannot be, and how many are already there."""
-    wanted: list[FeedEpisode] = []
+def _choose(episodes: tuple[FeedEpisode, ...]) -> tuple[list[FeedEpisode], list[str]]:
+    """The episodes that can move, and why others cannot."""
+    chosen: dict[str, FeedEpisode] = {}
     left_out: list[str] = []
-    there = 0
-    chosen: set[str] = set()
     for episode in episodes:
         if not episode.audio_url:
             left_out.append(f"{_name(episode)} has no audio.")
@@ -144,16 +123,12 @@ def _choose(episodes: tuple[FeedEpisode, ...], known: set[str]) -> tuple[list[Fe
         elif episode.guid in chosen:
             left_out.append(f"{_name(episode)} has the same GUID as another episode.")
         else:
-            chosen.add(episode.guid)
-            if episode.guid in known:
-                there += 1
-            else:
-                wanted.append(episode)
-    return wanted, left_out, there
+            chosen[episode.guid] = episode
+    return list(chosen.values()), left_out
 
 
 def _name(episode: FeedEpisode) -> str:
-    return f"“{(episode.title or episode.guid)[:80]}”"
+    return quoted(episode.title or episode.guid)
 
 
 def _count(number: int) -> str:
@@ -178,11 +153,11 @@ def _take_over_podcast(feed: Feed, pk: int, editor: AbstractUser | None, report:
     podcast = Podcast.objects.get(pk=pk)
     if feed.image_url and podcast.itunes_artwork_id is None and not _is_edited(podcast):
         try:
-            cover = _load_cover(feed.image_url)
+            cover = load_image(feed.image_url, "cover")
         except (FeedError, ValueError) as error:
             problem = f"The cover is missing: {error}"
 
-    with _stop_waits(), transaction.atomic():
+    with stop_waits(), transaction.atomic():
         podcast = Podcast.objects.select_for_update().get(pk=pk)  # it may have changed during the download
         if not _is_edited(podcast):
             is_new = podcast.revisions.count() <= 1
@@ -226,23 +201,6 @@ def _valid_email(text: str) -> str:
     return text
 
 
-def _load_cover(url: str) -> ContentFile:
-    content = io.BytesIO()
-    download(url, content, max_bytes=COVER_MAX_BYTES, seconds=COVER_SECONDS)
-    content.seek(0)
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", PillowImage.DecompressionBombWarning)  # the limit below is lower
-            with PillowImage.open(content, formats=list(COVER_SUFFIXES)) as image:
-                if image.width * image.height > COVER_MAX_PIXELS:
-                    raise ValueError("it has too many pixels.")
-                suffix = COVER_SUFFIXES[image.format]
-                image.load()
-    except (OSError, SyntaxError, PillowImage.DecompressionBombError) as error:
-        raise ValueError("it is not a JPEG, PNG, WebP or GIF image.") from error
-    return ContentFile(content.getvalue(), name=f"cover{suffix}")
-
-
 def _add_cover(podcast: Podcast, cover: ContentFile, editor: AbstractUser | None) -> None:
     """The feed and the pages have a field of their own for it."""
     podcast.itunes_artwork = ItunesArtWork.objects.create(original=ImageFile(io.BytesIO(cover.read()), cover.name))
@@ -275,7 +233,7 @@ def _take_over_episodes(
             with _downloaded_audio(episode.audio_url) as path:
                 # Another sign of life, because storing a large file can take minutes as well.
                 report("episodes", "running", episode.title[:200], number, total)
-                with _stop_waits():
+                with stop_waits():
                     _store_episode(episode, path, podcast_pk, editor)
             imported += 1
             in_a_row = 0

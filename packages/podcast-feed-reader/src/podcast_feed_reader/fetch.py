@@ -28,7 +28,7 @@ class FeedError(Exception):
     """A feed or a file cannot be read. The text is one sentence for the customer.
 
     ``code`` is for programs: ``invalid_address``, ``unsafe_address``,
-    ``unreachable``, ``too_large``, ``timeout`` or ``not_a_feed``.
+    ``unreachable``, ``too_large``, ``timeout``, ``not_a_feed`` or ``not_chapters``.
     """
 
     def __init__(self, code: str, message: str) -> None:

@@ -51,8 +51,8 @@ The theme is under **Settings → Template base directory**.
 just manage import_feed https://old-host.example.com/feed.xml --limit 3
 ```
 
-This copies texts, cover, episodes and audio from the feed of the old host and keeps the
-GUIDs. [More about it](docs/deployment.md#move-a-podcast-here)
+This copies texts, cover, episodes, audio, chapters, transcripts and people from the feed of
+the old host and keeps the GUIDs. [More about it](docs/deployment.md#move-a-podcast-here)
 
 ## Run it for customers
 

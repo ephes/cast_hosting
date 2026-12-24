@@ -1,6 +1,19 @@
 """Fetch and read podcast feeds of strangers. See README.md."""
 
-from .feed import Episode, Feed, parse_feed, read_feed
+from .feed import Chapter, Episode, Feed, Person, Transcript, parse_chapters, parse_feed, read_chapters, read_feed
 from .fetch import Download, FeedError, download
 
-__all__ = ["Download", "Episode", "Feed", "FeedError", "download", "parse_feed", "read_feed"]
+__all__ = [
+    "Chapter",
+    "Download",
+    "Episode",
+    "Feed",
+    "FeedError",
+    "Person",
+    "Transcript",
+    "download",
+    "parse_chapters",
+    "parse_feed",
+    "read_chapters",
+    "read_feed",
+]
