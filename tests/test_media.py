@@ -1,11 +1,10 @@
 from pathlib import Path
 
 import pytest
-from django.http import Http404
 from django.test import RequestFactory
 
 from hosting.storage import LocalMediaStorage, feed_media_middleware
-from hosting.views import media
+from hosting.views import media, serve_file
 
 
 @pytest.fixture
@@ -14,7 +13,7 @@ def get(settings, tmp_path):
     Path(tmp_path, "a.mp3").write_bytes(b"0123456789")
 
     def get(**headers):
-        return media(RequestFactory().get("/media/a.mp3", headers=headers), "a.mp3")
+        return serve_file(RequestFactory().get("/media/a.mp3", headers=headers), "a.mp3")
 
     return get
 
@@ -65,12 +64,14 @@ def test_part_of_a_replaced_file_is_not_mixed_with_the_old_one(get):
     assert get(Range="bytes=5-", **{"If-Range": "Thu, 01 Jan 2026 00:00:00 GMT"}).status_code == 200
 
 
-@pytest.mark.parametrize("path", ["documents/a.pdf", "x/../documents/a.pdf", "/documents/a.pdf"])
-def test_documents_are_left_to_wagtail(get, tmp_path, path):
-    Path(tmp_path, "documents").mkdir()
-    Path(tmp_path, "documents", "a.pdf").write_bytes(b"private")
-    with pytest.raises(Http404):
-        media(RequestFactory().get("/media/"), path)
+@pytest.mark.parametrize(
+    "path", ["documents/a.pdf", "x/../documents/a.pdf", "/documents/a.pdf", "../media/documents/a.pdf"]
+)
+def test_documents_are_left_to_wagtail(db, settings, tmp_path, path):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    Path(settings.MEDIA_ROOT, "documents").mkdir(parents=True)
+    Path(settings.MEDIA_ROOT, "documents", "a.pdf").write_bytes(b"private")
+    assert media(RequestFactory().get("/media/"), path).status_code == 404
 
 
 def test_health(client, db):

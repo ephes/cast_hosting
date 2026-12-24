@@ -4,10 +4,10 @@
   instances is an environment variable, documented in `docs/deployment.md`.
 - `config/` holds settings and URLs, `hosting/` the little code of its own: the
   `setup_instance` and `import_feed` commands, the login from the management site, feed
-  addresses for local media, media delivery and what makes the CMS simpler for customers
-  (`episodes.py`, `themes.py`, `wagtail_hooks.py`), and the corrections of Wagtail for
-  threads (`threads.py`). Podcast features belong into django-cast,
-  looks into the theme packages.
+  addresses for local media, media delivery and who may have which file (`media_access.py`),
+  what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
+  and the corrections of Wagtail for threads (`threads.py`). Podcast features belong into
+  django-cast, looks into the theme packages.
 - `packages/podcast-feed-reader` reads feeds without Django and also runs in other projects
   on Python 3.13. It is the only way to fetch an address that a stranger entered.
 - `packages/wagtail-guestcache` keeps pages for guests in memory. It works for any Wagtail site

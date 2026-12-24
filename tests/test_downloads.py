@@ -3,6 +3,7 @@
 import http.client
 import os
 import random
+import shutil
 import signal
 import socket
 import subprocess
@@ -26,19 +27,19 @@ def free_port() -> int:
 @pytest.fixture(scope="module")
 def make_server(tmp_path_factory):
     processes = []
+    empty = tmp_path_factory.mktemp("empty")
+    site = {"SITE_URL": "http://127.0.0.1", "DJANGO_SECRET_KEY": "test", "DJANGO_READ_DOT_ENV_FILE": "false"}
+    migrate = [sys.executable, "manage.py", "migrate", "--noinput"]
+    environment = {"PATH": os.environ["PATH"], "DATA_DIR": str(empty), **site}
+    subprocess.run(migrate, cwd=ROOT, env=environment, check=True, capture_output=True)
 
     def start(*options: str, stalled: float = 600) -> int:
-        data, port = tmp_path_factory.mktemp("data"), free_port()
+        data, port = shutil.copytree(empty, tmp_path_factory.mktemp("data") / "site"), free_port()
         (data / "media").mkdir()
         (data / "media" / "a.mp3").write_bytes(AUDIO)
         (data / "media" / "small.txt").write_bytes(b"small")
-        environment = {
-            "PATH": os.environ["PATH"],
-            "SITE_URL": f"http://127.0.0.1:{port}",
-            "DJANGO_SECRET_KEY": "test",
-            "DATA_DIR": str(data),
-            "DJANGO_READ_DOT_ENV_FILE": "false",
-        }
+        environment = {"PATH": os.environ["PATH"], "DATA_DIR": str(data), **site}
+        environment["SITE_URL"] = f"http://127.0.0.1:{port}"
         run = f"import sharedparent.files as f; f.STALLED = {stalled}; from gunicorn.app.wsgiapp import run; run()"
         command = [sys.executable, "-c", run, "config.wsgi:application", f"--bind=127.0.0.1:{port}"]
         command += ["--workers=1", f"--threads={THREADS}", "--no-control-socket", *options]

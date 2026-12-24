@@ -25,7 +25,7 @@ its virtual environment and static files.
 | `DJANGO_LANGUAGE_CODE` | `en` | Language of the pages, the CMS and the feed, such as `de`. The Vue and React themes only have English texts. |
 | `DJANGO_TIME_ZONE` | `UTC` | Such as `Europe/Berlin`. |
 | `MEDIA_STORAGE` | `local` | `local` (in `DATA_DIR`, served by the app) or `s3`. |
-| `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | required for `s3` | The files must be publicly readable; the app writes no access rules. This includes documents in private collections. |
+| `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | required for `s3` | The files must be publicly readable; the app writes no access rules. This includes documents in private collections and [files of drafts](#files-of-drafts). |
 | `S3_PREFIX` | empty | Folder of the instance in a shared bucket. |
 | `S3_ENDPOINT_URL`, `S3_REGION_NAME` | empty | For services other than AWS. |
 | `S3_CUSTOM_DOMAIN` | address of the bucket | Public host of the files, for example a CDN. |
@@ -182,6 +182,10 @@ listeners at 32 KB/s:
 | 4 | no page any more | 1 ms for a page |
 | 900 | – | 2 ms, 130 MB of memory plus 170 MB for the connections |
 
+Each request asks the database first who may have the file, see
+[Files of drafts](#files-of-drafts). With 1000 episodes and 10,000 image sizes that is 5 queries and
+1 ms for audio, 8 queries and 2 ms for images.
+
 A process holds at most 1000 connections (`--worker-connections`). Whoever takes nothing for
 ten minutes is cut off; podcast apps go on where they stopped. If the proxy compresses answers,
 leave audio out: it would lose its length and the parts of a file.
@@ -208,6 +212,30 @@ plant cookies for each other. After the change from the earlier names everybody 
 more.
 
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
+
+## Files of drafts
+
+With `MEDIA_STORAGE=local` audio, video, transcripts and images are as public as the pages that show
+them (`hosting/media_access.py`):
+
+- One published page is enough: everybody gets the file, without a login and without a cookie.
+  This changes at the moment when a page is published or taken offline. The address stays the same.
+- Without one, only people who are logged in get it, if they may edit the page or see the file in the
+  library of the CMS. All others get the same 404 as for a file that does not exist.
+- A page behind a password or login (Wagtail's "Privacy") opens its files for those who may read it.
+- A new file that no page shows yet counts as part of a draft. So does the new audio of a published
+  episode until the change is published, and the old one after that.
+- The cover for the apps, pictures of people and of accounts and all files that the database does not
+  know are public at once. Documents have rules of their own in Wagtail.
+
+What is not for everybody goes out with `Cache-Control: private, no-store`, and so does every 404.
+Images are found through Wagtail's index of references. If images of published pages are missing after
+content was written past Wagtail (SQL, a copied database), run `manage.py rebuild_references_index`.
+
+With `MEDIA_STORAGE=s3` files come from the bucket, and everybody who knows an address gets the file.
+
+An episode with a date for its publication needs `manage.py publish_scheduled`, for example every five
+minutes; until it ran, the episode and its files stay closed.
 
 ## Many sites on one machine
 

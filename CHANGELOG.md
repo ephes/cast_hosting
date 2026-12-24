@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Audio, video, transcripts and images of drafts are no longer open to everybody who knows the
+  address. With files on the local disk only the editors get them until a page with them is
+  published; everything published stays open as before (`docs/deployment.md`, "Files of drafts").
 - `import_feed` takes over chapters, transcripts and people (`docs/deployment.md`, "Chapters,
   transcripts and people"). Run it again to complete a podcast that moved before. What cannot be
   loaded is named in the new step `extras` and does not stop the move.
