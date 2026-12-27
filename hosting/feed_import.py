@@ -37,7 +37,15 @@ from podcast_feed_reader import Feed, FeedError, download, read_feed
 from wagtail.images import get_image_model
 
 from .episodes import PLAYER_ID
-from .feed_extras import MESSAGE_LENGTH, Report, load_image, quoted, stop_waits, take_over_extras
+from .feed_extras import (
+    MAX_TIMEOUTS_IN_A_ROW,
+    MESSAGE_LENGTH,
+    Report,
+    load_image,
+    quoted,
+    stop_waits,
+    take_over_extras,
+)
 from .show_notes import clean_html, split_notes
 
 logger = logging.getLogger(__name__)
@@ -45,7 +53,6 @@ logger = logging.getLogger(__name__)
 # An order of the hosting ends after 15 minutes without a sign of life.
 AUDIO_SECONDS = 10 * 60
 MIN_FREE_BYTES = 5 * 1024**3  # the disk belongs to all instances of the host
-MAX_FAILURES_IN_A_ROW = 5
 # Written at full speed, a long podcast fills the cache of the disk, and every site of the host waits for it.
 WRITE_BYTES_PER_SECOND = 10 * 1024**2
 WRITE_BLOCK = 4 * 1024**2
@@ -221,7 +228,7 @@ def _take_over_episodes(
 
     ``there`` episodes came with an earlier run; the progress counts them, so that it goes on where that one stopped.
     """
-    imported = in_a_row = 0
+    imported = timeouts = 0
     problems: list[str] = []
     total = there + len(episodes)
     for number, episode in enumerate(episodes, start=there):
@@ -236,13 +243,14 @@ def _take_over_episodes(
                 with stop_waits():
                     _store_episode(episode, path, podcast_pk, editor)
             imported += 1
-            in_a_row = 0
+            timeouts = 0
         except (FeedError, ValidationError, ValueError, RecursionError, subprocess.SubprocessError) as error:
             logger.warning("Episode not imported", exc_info=True)
             reason = str(error) if isinstance(error, FeedError) else "Its data or its audio file is not valid."
             problems.append(f"{_name(episode)}: {reason}")
-            in_a_row += 1
-            if in_a_row == MAX_FAILURES_IN_A_ROW:
+            # Lost files are no reason to stop: every run would end at them, and the older episodes never come.
+            timeouts = timeouts + 1 if isinstance(error, FeedError) and error.code == "timeout" else 0
+            if timeouts == MAX_TIMEOUTS_IN_A_ROW:
                 break
     return imported, problems
 

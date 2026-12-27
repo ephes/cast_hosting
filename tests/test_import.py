@@ -13,7 +13,7 @@ from cast.models import Audio, Episode, ItunesArtWork, Podcast, Season
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.db import transaction
-from podcast_feed_reader import parse_feed
+from podcast_feed_reader import FeedError, parse_feed
 from wagtail.test.utils.form_data import nested_form_data, rich_text
 
 from hosting import feed_import
@@ -198,11 +198,24 @@ def test_the_rest_of_an_audio_file_counts_as_well(run, internet, monkeypatch):
     assert pauses == [size / feed_import.WRITE_BYTES_PER_SECOND] * 2
 
 
-def test_an_old_host_that_fails_all_the_time_is_left_alone(run, internet):
+def test_an_old_host_that_does_not_answer_is_left_alone(run, internet, monkeypatch):
+    def download(url, output, **limits):
+        asked.append(url)
+        raise FeedError("timeout", "old.example.com takes too long to answer.")
+
+    asked = []
+    monkeypatch.setattr(feed_import, "download", download)
     internet[OLD_FEED] = rss(*(item(number + 10) for number in range(10)))
     with pytest.raises(CommandError, match="10 of 10 episodes are missing"):
         run()
-    assert len(internet.loaded) == 1 + 5
+    assert len(asked) == 5
+
+
+def test_older_episodes_come_although_many_newer_files_are_gone(run, internet):
+    internet[OLD_FEED] = rss(*(item(number) for number in range(1, 16)))  # the host has those up to 9
+    with pytest.raises(CommandError, match="6 of 15 episodes are missing"):
+        run()
+    assert titles() == [f"Folge {number}" for number in range(1, 10)]
 
 
 def stop() -> None:

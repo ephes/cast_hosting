@@ -169,6 +169,34 @@ def test_second_run_changes_nothing(setup_instance):
     assert get_user_model().objects.get().check_password("chosen-by-the-customer")
 
 
+def test_a_deleted_podcast_page_does_not_stop_an_update(setup_instance, site_client):
+    setup_instance()
+    TemplateBaseDirectory.objects.update(name="plain")
+    Podcast.objects.get().delete()
+
+    setup_instance(title="Neu")
+
+    assert site_client.get("/")["Location"] == "/show/"
+    assert "Neu" in site_client.get("/show/").content.decode()
+    assert HomePage.objects.count() == Site.objects.count() == 1
+    assert TemplateBaseDirectory.objects.get().name == "plain"  # what the customer chose stays
+
+
+def test_a_podcast_that_comes_again_leaves_the_start_page_as_it_is(setup_instance):
+    setup_instance()
+    start_page = HomePage.objects.get()
+    start_page.title = "Entwurf"
+    draft = start_page.save_revision()
+    HomePage.objects.get().unpublish()
+    Podcast.objects.get().delete()
+
+    setup_instance()
+
+    start_page = HomePage.objects.get()
+    assert (start_page.live, start_page.latest_revision) == (False, draft)
+    assert start_page.alias_for_page.specific == Podcast.objects.get()
+
+
 def test_second_run_does_not_add_another_account(setup_instance):
     setup_instance()
     get_user_model().objects.update(username="umbenannt")

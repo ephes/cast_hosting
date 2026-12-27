@@ -74,7 +74,8 @@ everything is created or nothing.
 The command can run again at any time, for example in every deploy. It then only copies
 the address and the language to the database. Title, theme and pages stay as the customer left them, a
 chosen password is kept, and there is never a second account. A podcast from before there
-was an author gets its title as the author if nobody has edited the page yet.
+was an author gets its title as the author if nobody has edited the page yet. A podcast page
+that somebody deleted is created again, without episodes.
 
 ## Move a podcast here
 
@@ -139,7 +140,8 @@ After five timeouts in a row the old host gets no more questions of that kind.
 
 Only public addresses, 20 MB for the feed and each picture, 10 MB for a transcript, 2 MB for a
 file with chapters, 512 MB (`CAST_AUDIO_UPLOAD_MAX_BYTES`) and ten minutes for an audio file. The
-import of the audio stops after five failures in a row and when `DATA_DIR` has less than 5 GB of free space. It writes audio
+import of the audio stops after five timeouts in a row and when `DATA_DIR` has less than 5 GB of
+free space; a file that the old host no longer has does not stop it. It writes audio
 with 10 MB per second at most, block by block onto the disk, because it shares the disk with
 the other instances of the host.
 

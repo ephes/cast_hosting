@@ -332,6 +332,7 @@ def _duration(text: str) -> int | None:
 
 
 def _date(text: str) -> datetime | None:
+    text = re.sub(r"([+-]\d\d):(\d\d)$", r"\1\2", text)  # the first parser would take +01:00 for UTC
     for parse in (parsedate_to_datetime, datetime.fromisoformat):
         try:
             date = parse(text)

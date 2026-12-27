@@ -87,7 +87,7 @@ class Command(BaseCommand):
         return editor
 
     def ensure_podcast(self, title: str, theme: str, editor: AbstractUser | None) -> Podcast:
-        """Replace Wagtail's welcome page by a start page that leads to the podcast."""
+        """Replace Wagtail's welcome page by a start page that leads to the podcast. A deleted podcast comes anew."""
         podcast = Podcast.objects.first()
         if podcast is not None:
             if podcast.author is None and podcast.revisions.count() == 1:
@@ -101,11 +101,19 @@ class Command(BaseCommand):
 
         site = Site.objects.get(is_default_site=True)
         welcome_page = site.root_page
-        start_page = HomePage(title=title, slug="start", owner=editor)
-        Page.get_first_root_node().add_child(instance=start_page)
+        start_page = welcome_page.specific
+        was_deleted = isinstance(start_page, HomePage)
+        if not was_deleted:
+            start_page = HomePage(title=title, slug="start", owner=editor)
+            Page.get_first_root_node().add_child(instance=start_page)
         podcast = Podcast(title=title, slug=PODCAST_SLUG, owner=editor, author=title, explicit=NOT_EXPLICIT)
         start_page.add_child(instance=podcast)
         podcast.save_revision(user=editor).publish()
+        if was_deleted:
+            # Only the redirect: the start page may be offline or have a draft, and the theme is the customer's.
+            HomePage.objects.filter(pk=start_page.pk).update(alias_for_page=podcast)
+            self.stdout.write(f"Podcast created again: {title}")
+            return podcast
         start_page.alias_for_page = podcast
         start_page.save_revision(user=editor).publish()
 

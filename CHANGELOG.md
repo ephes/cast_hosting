@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `import_feed` no longer gives up at five episodes in a row whose files the old host has lost: the older
+  episodes behind them never came, however often it ran. Only five timeouts in a row stop it now.
+- `setup_instance`, and with it every update of a site, no longer fails when somebody deleted the podcast page:
+  the page is created again, without episodes.
+- `podcast-feed-reader` reads dates with a colon in the time zone (`+01:00`) right. They were taken for UTC.
 - Many sites under the shared parent that are visited at the same moment no longer keep each other waiting. Behind a
   proxy each site kept its place two seconds longer than needed, so more than 20 visited sites
   had waits of many seconds although the processors had nothing to do. Whoever waits longer than ten seconds for a
