@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- "Publish" and "Save draft" on a new episode no longer end with an error about its slug when somebody clicks while
+  Wagtail saves the new page by itself. The click waits for that (`hosting/static/hosting/autosave.js`).
 - `import_feed` no longer gives up at five episodes in a row whose files the old host has lost: the older
   episodes behind them never came, however often it ran. Only five timeouts in a row stop it now.
 - `setup_instance`, and with it every update of a site, no longer fails when somebody deleted the podcast page:

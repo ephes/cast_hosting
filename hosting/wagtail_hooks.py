@@ -5,7 +5,9 @@ from typing import Any
 
 from cast.models import Podcast
 from django.http import HttpRequest
+from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from wagtail import hooks
 from wagtail.admin.action_menu import ActionMenuItem
@@ -36,6 +38,11 @@ def add_first_steps(request: HttpRequest, panels: list[Component]) -> None:
     podcast = Podcast.objects.live().first()
     if podcast and request.user.is_superuser:  # the customer; others may lack a right that one of the steps needs
         panels.append(FirstStepsPanel(podcast))
+
+
+@hooks.register("insert_editor_js")
+def wait_for_autosave() -> str:
+    return format_html('<script src="{}"></script>', static("hosting/autosave.js"))
 
 
 @hooks.register("construct_page_action_menu")

@@ -6,7 +6,8 @@
   `setup_instance` and `import_feed` commands, the login from the management site, feed
   addresses for local media, media delivery and who may have which file (`media_access.py`),
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
-  and the corrections of Wagtail for threads (`threads.py`). Podcast features belong into
+  and the corrections of Wagtail for threads (`threads.py`) and for its autosave
+  (`static/hosting/autosave.js`). Podcast features belong into
   django-cast, looks into the theme packages.
 - `packages/podcast-feed-reader` reads feeds without Django and also runs in other projects
   on Python 3.13. It is the only way to fetch an address that a stranger entered.

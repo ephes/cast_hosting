@@ -35,6 +35,13 @@ def test_first_steps_are_there_in_german(editor, settings):
     assert "Folge anlegen" in editor.get("/cms/", headers={"accept-language": "de"}).text
 
 
+def test_a_click_on_publish_waits_for_the_autosave(editor):
+    page = editor.get(f"/cms/pages/add/cast/episode/{Podcast.objects.get().pk}/").text
+    assert 'src="/static/hosting/autosave.js"' in page
+    # What the script holds on to.
+    assert "data-edit-form" in page and "w-autosave:success" in page
+
+
 def test_new_episode_starts_with_a_text_and_one_choice_of_the_audio(editor):
     podcast = Podcast.objects.get()
     answer = editor.get(f"/cms/pages/add/cast/episode/{podcast.pk}/")
