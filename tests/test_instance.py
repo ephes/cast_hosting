@@ -15,6 +15,19 @@ from wagtail.test.utils.form_data import nested_form_data, rich_text, streamfiel
 
 from .conftest import PASSWORD
 
+# The same lists are in the tests of the management site and of ops-deploy (cast_tenants): what one takes, all take.
+ADDRESSES = [
+    "info@bäckerei.de",
+    "info@xn--bckerei-5wa.de",
+    "info@straße.example",
+    "a&b@example.org",
+    "o'neil+pod_cast%x@mail.example.co.uk",
+    "!#$%&'*+/=?^_`{|}~-@example.org",
+    "-x@example.org",
+    "info@例え.テスト",
+    "info@example.xn--p1ai",
+]
+
 FEED = "/show/feed/podcast/mp3/rss.xml"
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 
@@ -202,6 +215,12 @@ def test_second_run_does_not_add_another_account(setup_instance):
     get_user_model().objects.update(username="umbenannt")
     assert "not created: redaktion" in setup_instance()
     assert get_user_model().objects.get().username == "umbenannt"
+
+
+@pytest.mark.parametrize("address", ADDRESSES)
+def test_every_real_mail_address_is_taken(setup_instance, address):
+    setup_instance(email=address)
+    assert get_user_model().objects.get().email == address
 
 
 def test_account_without_a_password_gets_one_later(setup_instance):

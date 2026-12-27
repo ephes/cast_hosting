@@ -237,7 +237,8 @@ content was written past Wagtail (SQL, a copied database), run `manage.py rebuil
 With `MEDIA_STORAGE=s3` files come from the bucket, and everybody who knows an address gets the file.
 
 An episode with a date for its publication needs `manage.py publish_scheduled`, for example every five
-minutes; until it ran, the episode and its files stay closed.
+minutes; until it ran, the episode and its files stay closed. The command publishes everything whose date has
+passed, so a run that was missed is made up for by the next one. It may run while the site does.
 
 ## Many sites on one machine
 
