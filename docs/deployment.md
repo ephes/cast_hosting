@@ -238,7 +238,10 @@ With `MEDIA_STORAGE=s3` files come from the bucket, and everybody who knows an a
 
 An episode with a date for its publication needs `manage.py publish_scheduled`, for example every five
 minutes; until it ran, the episode and its files stay closed. The command publishes everything whose date has
-passed, so a run that was missed is made up for by the next one. It may run while the site does.
+passed, so a run that was missed is made up for by the next one. It may run while the site does. The
+episode then shows the planned date and time, on the site and in the feed, unless somebody chose another
+date for it. Drafts from before django-cast's migration `0105` keep the date they have: after that update
+look at the date of those that are planned already.
 
 ## Many sites on one machine
 

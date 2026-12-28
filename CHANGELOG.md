@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- An episode with a date for its publication shows that date on the site and in the feed when it goes online.
+  It had the date on which its draft was started, so podcast apps sorted it below older episodes. A date that
+  somebody chose stays, and so do the dates and GUIDs of everything published. Drafts from before this release
+  keep their date: check it if they are planned already. Needs django-cast's migration `0105`, which adds an
+  empty column; the previous release runs with it. The audio player speaks the language of the page.
 - "Publish" and "Save draft" on a new episode no longer end with an error about its slug when somebody clicks while
   Wagtail saves the new page by itself. The click waits for that (`hosting/static/hosting/autosave.js`).
 - `import_feed` no longer gives up at five episodes in a row whose files the old host has lost: the older

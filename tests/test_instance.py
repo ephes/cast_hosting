@@ -1,5 +1,8 @@
 """The way of a new customer: set up the instance, post an episode, find it in the feed."""
 
+import re
+from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -8,8 +11,9 @@ from cast.models import Audio, Episode, HomePage, Podcast, TemplateBaseDirectory
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site as DjangoSite
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import CommandError
+from django.core.management import CommandError, call_command
 from django.urls import reverse
+from django.utils import timezone
 from wagtail.models import Locale, Page, Site
 from wagtail.test.utils.form_data import nested_form_data, rich_text, streamfield
 
@@ -40,39 +44,71 @@ def site_client(client):
 
 
 @pytest.fixture
-def episode(setup_instance, site_client, silence):
-    """An episode posted through the forms of the CMS."""
-    setup_instance()
-    assert site_client.post("/cms/login/", {"username": "redaktion", "password": PASSWORD}).status_code == 302
+def post_episode(setup_instance, site_client, silence):
+    """Post an episode through the forms of the CMS."""
 
-    upload = SimpleUploadedFile("folge-1.mp3", silence, content_type="audio/mpeg")
-    response = site_client.post(reverse("castaudio:add"), {"title": "Folge 1", "mp3": upload, "chaptermarks": ""})
-    assert response.status_code == 302, response.context["form"].errors
-    audio = Audio.objects.get()
+    def post_episode(**fields) -> Episode:
+        setup_instance()
+        assert site_client.post("/cms/login/", {"username": "redaktion", "password": PASSWORD}).status_code == 302
 
-    podcast = Podcast.objects.get()
-    form = {
-        "title": "Folge 1",
-        "slug": "folge-1",
-        "visible_date": "2026-12-23 12:00",
-        "podcast_audio": audio.pk,
-        "explicit": 2,
-        "episode_type": "",
-        "comments_enabled": "on",
-        # The page gets its player from the podcast audio.
-        "body": streamfield([("overview", streamfield([("paragraph", rich_text("<p>Hallo</p>"))]))]),
-        "action-publish": "action-publish",
-    }
-    add_url = f"/cms/pages/add/cast/episode/{podcast.pk}/"
-    formsets = {
-        f"{name}-{field}": value
-        for name in site_client.get(add_url).context["form"].formsets
-        for field, value in (("TOTAL_FORMS", 0), ("INITIAL_FORMS", 0))
-    }
-    response = site_client.post(add_url, {**formsets, **nested_form_data(form)})
-    assert response.status_code == 302, response.context["form"].errors
-    site_client.logout()
-    return Episode.objects.get()
+        upload = SimpleUploadedFile("folge-1.mp3", silence, content_type="audio/mpeg")
+        response = site_client.post(reverse("castaudio:add"), {"title": "Folge 1", "mp3": upload, "chaptermarks": ""})
+        assert response.status_code == 302, response.context["form"].errors
+        audio = Audio.objects.get()
+
+        podcast = Podcast.objects.get()
+        add_url = f"/cms/pages/add/cast/episode/{podcast.pk}/"
+        page = site_client.get(add_url)
+        # The browser sends back which date the editor was shown.
+        shown = re.search(r'name="initial-visible_date" value="([^"]+)"', page.text)[1]
+        form = {
+            "title": "Folge 1",
+            "slug": "folge-1",
+            "visible_date": shown,
+            "initial-visible_date": shown,
+            "podcast_audio": audio.pk,
+            "explicit": 2,
+            "episode_type": "",
+            "comments_enabled": "on",
+            # The page gets its player from the podcast audio.
+            "body": streamfield([("overview", streamfield([("paragraph", rich_text("<p>Hallo</p>"))]))]),
+            "action-publish": "action-publish",
+            **fields,
+        }
+        formsets = {
+            f"{name}-{field}": value
+            for name in page.context["form"].formsets
+            for field, value in (("TOTAL_FORMS", 0), ("INITIAL_FORMS", 0))
+        }
+        response = site_client.post(add_url, {**formsets, **nested_form_data(form)})
+        assert response.status_code == 302, response.context["form"].errors
+        site_client.logout()
+        return Episode.objects.get()
+
+    return post_episode
+
+
+@pytest.fixture
+def episode(post_episode):
+    return post_episode(visible_date="2026-12-23 12:00")
+
+
+@pytest.mark.parametrize("chosen", [None, "2026-12-01 08:30"])
+def test_planned_episode_has_the_date_of_its_plan_unless_somebody_chose_one(
+    chosen, post_episode, site_client, monkeypatch
+):
+    planned = timezone.localtime().replace(second=0, microsecond=0) + timedelta(hours=2)
+    fields = {"go_live_at": f"{planned:%Y-%m-%d %H:%M}"} | ({"visible_date": chosen} if chosen else {})
+    episode = post_episode(**fields)
+    assert not episode.live
+    guid = episode.feed_guid
+
+    monkeypatch.setattr(timezone, "now", lambda: planned + timedelta(minutes=3))  # when the timer ran
+    call_command("publish_scheduled")
+    [item] = ElementTree.fromstring(site_client.get(FEED).content).iter("item")
+    expected = timezone.make_aware(datetime.fromisoformat(chosen)) if chosen else planned
+    assert parsedate_to_datetime(item.findtext("pubDate")) == expected
+    assert item.findtext("guid") == guid
 
 
 def test_posted_episode_is_in_the_feed_with_a_full_audio_address(episode, site_client, silence):
