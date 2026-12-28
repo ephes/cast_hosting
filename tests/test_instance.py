@@ -139,10 +139,9 @@ def test_every_theme_shows_the_podcast_and_the_episode(theme, episode, site_clie
     for address in ("/show/", "/show/folge-1/"):
         response = site_client.get(address)
         assert response.status_code == 200
-        if theme not in {"vue", "react"}:  # these two load the content in the browser
-            assert "Folge 1" in response.content.decode()
-            assert ("<cast-audio-player" in response.content.decode()) == (address == "/show/folge-1/")
-            assert '<span class="author">Testfunk</span>' in response.content.decode()
+        assert "Folge 1" in response.content.decode()
+        if address == "/show/folge-1/":  # django-cast's player or the theme's own
+            assert re.search(r"<(cast-audio-player|cast-player|audio)\b|\bc[rv]-player\b", response.content.decode())
         assert any(t.name.startswith(f"cast/{theme}/") for t in response.templates if t.name)
     assert site_client.get("/show/gibt-es-nicht/").status_code == 404
 
@@ -151,10 +150,13 @@ def test_every_theme_shows_the_podcast_and_the_episode(theme, episode, site_clie
 def test_themes_name_the_author_of_the_podcast_instead_of_the_login(theme, episode, site_client):
     TemplateBaseDirectory.objects.update(name=theme)
     Podcast.objects.update(author="Eva & das Team")  # not "Eva & Das Team"
-    address = f"/api/wagtail/pages/{episode.pk}/?fields=html_detail&render_for_feed=false"
-    text = site_client.get(address).json()["html_detail"]
-    assert "Eva &amp; das Team" in text
-    assert "Redaktion" not in text
+    by = r"<(span|p)\b[^>]*>\s*Eva &amp; das Team\s*</\1>"  # where visitors read it, not in a <meta>
+    pages = {address: site_client.get(address).content.decode() for address in ("/show/", "/show/folge-1/")}
+    assert re.search(by, pages["/show/folge-1/"])
+    if theme in {"bootstrap5", "bootstrap4", "plain", "svelte"}:  # the others name nobody in the list
+        assert re.search(by, pages["/show/"])
+    for text in pages.values():
+        assert "redaktion" not in text.lower()
 
 
 def test_author_starts_with_the_title(setup_instance):

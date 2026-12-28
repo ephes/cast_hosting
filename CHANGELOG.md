@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two more themes to choose from: Svelte (`svelte`) and Web Components (`webcomponents`). Bootstrap 5, Vue and React
+  now come from their `main` branches as well, in their new design. All five have German texts and show the name of
+  the podcast's author. A site keeps its theme; one with Vue or React looks different after the update. No migration.
 - An episode with a date for its publication shows that date on the site and in the feed when it goes online.
   It had the date on which its draft was started, so podcast apps sorted it below older episodes. A date that
   somebody chose stays, and so do the dates and GUIDs of everything published. Drafts from before this release

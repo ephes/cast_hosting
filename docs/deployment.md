@@ -22,7 +22,7 @@ its virtual environment and static files.
 | `DJANGO_SECRET_KEY` | required | Random and different for every instance. |
 | `DATA_DIR` | `data/` in the code | Directory for the database, media, cache and private files. It must exist, belong to the user of the instance and never be shared. |
 | `DATABASE_URL` | `sqlite:///<DATA_DIR>/db.sqlite3` | Or `postgres://user:password@host/name`. |
-| `DJANGO_LANGUAGE_CODE` | `en` | Language of the pages, the CMS and the feed, such as `de`. The Vue and React themes only have English texts. |
+| `DJANGO_LANGUAGE_CODE` | `en` | Language of the pages, the CMS and the feed, such as `de`. |
 | `DJANGO_TIME_ZONE` | `UTC` | Such as `Europe/Berlin`. |
 | `MEDIA_STORAGE` | `local` | `local` (in `DATA_DIR`, served by the app) or `s3`. |
 | `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | required for `s3` | The files must be publicly readable; the app writes no access rules. This includes documents in private collections and [files of drafts](#files-of-drafts). |
@@ -62,7 +62,7 @@ printf '%s\n' "$PASSWORD" | .venv/bin/python manage.py setup_instance \
 the editor account, and prints the addresses of the site, the feed and the CMS. Either
 everything is created or nothing.
 
-- `--theme` is one of `bootstrap5`, `vue`, `react`, `bootstrap4`, `plain`.
+- `--theme` is one of `bootstrap5`, `vue`, `react`, `svelte`, `webcomponents`, `bootstrap4`, `plain`.
 - The language comes from `DJANGO_LANGUAGE_CODE`.
 - The title is also the author of the podcast at first. The feed and the pages show this
   name; it can be changed on the podcast page.

@@ -40,7 +40,7 @@ msgstr "Nur HTML"
 msgid "Select a theme for this site."
 msgstr "Wähle ein Theme für diese Website."
 
-# Texts of the theme cast-bootstrap5, which has no German ones.
+# Texts of the theme cast-bootstrap5. It has German ones of its own by now; these win and are shorter or fit a podcast better.
 msgid "Read more"
 msgstr "Weiterlesen"
 

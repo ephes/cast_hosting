@@ -76,6 +76,8 @@ INSTALLED_APPS = [
     "cast_bootstrap5.apps.CastBootstrap5Config",
     "cast_vue.apps.CastVueConfig",
     "cast_react.apps.CastReactConfig",
+    "cast_svelte.apps.CastSvelteConfig",
+    "cast_webcomponents.apps.CastWebcomponentsConfig",
     *CAST_APPS,
 ]
 
@@ -255,6 +257,8 @@ CAST_CUSTOM_THEMES = [
     ("bootstrap5", "Bootstrap 5"),
     ("vue", "Vue"),
     ("react", "React"),
+    ("svelte", "Svelte"),
+    ("webcomponents", "Web Components"),
 ]
 CRISPY_ALLOWED_TEMPLATE_PACKS = ["bootstrap4", "bootstrap5"]
 CRISPY_TEMPLATE_PACK = "bootstrap5"
@@ -288,4 +292,5 @@ DJANGO_VITE = {
     "cast-bootstrap5": _vite_app("cast_bootstrap5", "cast_bootstrap5/vite/"),
     "cast_vue": _vite_app("cast_vue", "cast_vue/"),
     "cast_react": _vite_app("cast_react", "cast_react/"),
+    "cast_svelte": _vite_app("cast_svelte", "cast_svelte/"),
 }

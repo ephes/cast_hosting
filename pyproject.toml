@@ -8,7 +8,9 @@ requires-python = ">=3.14"
 dependencies = [
     "cast-bootstrap5",
     "cast-react",
+    "cast-svelte",
     "cast-vue",
+    "cast-webcomponents",
     "cryptography",
     "django-cast",
     "django-environ",
@@ -35,9 +37,12 @@ package = false
 [tool.uv.sources]
 # django-cast's development branch, as on the other sites; uv.lock pins the commit.
 django-cast = { git = "https://github.com/ephes/django-cast", branch = "develop" }
-# The themes that are not (or not current) on PyPI.
-cast-react = { git = "https://github.com/ephes/cast-react", tag = "v0.0.13" }
-cast-vue = { git = "https://github.com/ephes/cast-vue", tag = "v0.0.30" }
+# The themes come from their main branches; uv.lock pins the commits.
+cast-bootstrap5 = { git = "https://github.com/ephes/cast-bootstrap5", branch = "main" }
+cast-react = { git = "https://github.com/ephes/cast-react", branch = "main" }
+cast-svelte = { git = "https://github.com/ephes/cast-svelte", branch = "main" }
+cast-vue = { git = "https://github.com/ephes/cast-vue", branch = "main" }
+cast-webcomponents = { git = "https://github.com/ephes/cast-webcomponents", branch = "main" }
 django-shared-parent = { path = "packages/django-shared-parent", editable = true }
 podcast-feed-reader = { path = "packages/podcast-feed-reader", editable = true }
 wagtail-guestcache = { path = "packages/wagtail-guestcache", editable = true }

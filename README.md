@@ -6,7 +6,8 @@ everyone, all differences come from environment variables, and one command sets 
 an empty instance.
 
 - Podcast page, episodes, comments and feeds from django-cast, edited in the Wagtail CMS
-- Themes: Bootstrap 5 (default), Vue, React, Bootstrap 4 and plain HTML
+- Themes: Bootstrap 5 (default), Vue, React, Svelte, Web Components, Bootstrap 4 and plain HTML,
+  all in English and German
 - SQLite or PostgreSQL, media on the local disk or in an S3 bucket
 - A process for each site, or many sites from one warm parent process
   ([docs/deployment.md](docs/deployment.md#many-sites-on-one-machine))
@@ -43,7 +44,8 @@ The start page of the CMS explains the steps (only for superusers).
 The name next to the date is the **Author** of the podcast page, or its title when the field
 is empty.
 
-The theme is under **Settings → Template base directory**.
+The theme is under **Settings → Template base directory**. To look at another one first, add `?theme=svelte`
+to the address of the podcast; the links of the page keep it.
 
 ## Move a podcast here
 
