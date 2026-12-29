@@ -144,7 +144,7 @@ dev = [
 [[package]]
 name = "cast-react"
 version = "0.0.13"
-source = { git = "https://github.com/ephes/cast-react?branch=main#116202e5da20ade7976beaaa0c7ca1040010945e" }
+source = { git = "https://github.com/ephes/cast-react?branch=main#b5e692eeaff2ae21910f3939b866ba9cad47e549" }
 dependencies = [
     { name = "django-cast" },
     { name = "django-vite" },
@@ -171,7 +171,7 @@ dependencies = [
 [[package]]
 name = "cast-webcomponents"
 version = "0.0.1"
-source = { git = "https://github.com/ephes/cast-webcomponents?branch=main#2f9eae5da6d060ec58fdbe140142721e12a12b19" }
+source = { git = "https://github.com/ephes/cast-webcomponents?branch=main#3fbc24d9ca72edc312bdd9f581abd9ab321a8af8" }
 dependencies = [
     { name = "django-cast" },
 ]
@@ -465,7 +465,7 @@ wheels = [
 [[package]]
 name = "django-cast"
 version = "0.2.71"
-source = { git = "https://github.com/ephes/django-cast?branch=develop#a0259e0781926b08a2c184a7621e0d43911e7ccf" }
+source = { git = "https://github.com/ephes/django-cast?branch=develop#f0232c106d933bbdfdbb622be0489bf9096bf5cf" }
 dependencies = [
     { name = "crispy-bootstrap4" },
     { name = "django" },
