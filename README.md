@@ -61,7 +61,7 @@ to the address of the podcast. With Vue, React and Svelte the links of the page 
 
 Under **Settings → Private site** you close the site for everybody whom you have not let in. You send one link to your family group.
 Grandma taps on it, enters her name and knocks; you say yes once under **Private site**, and from then on every link opens at once for
-her. The page lists all people and their devices, and you can remove each of them. If knocking does not work, make a personal link, which
+her. The page lists all people and their devices, and you can remove each of them. If two have the same name, change one of the names. If knocking does not work, make a personal link, which
 lets one person in without waiting, once. Podcast apps get nothing from a private site. [More about it](docs/deployment.md#a-private-site)
 
 ## Let a program write drafts

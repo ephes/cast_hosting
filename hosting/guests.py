@@ -1,6 +1,6 @@
 """The page of the CMS for a private site: the switch, who is knocking, who may come in, and the links for them."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from cast.models import Podcast, Post
@@ -35,18 +35,20 @@ def invitation(page: Page | None = None) -> str:
 
 
 def waiting_devices() -> list[Device]:
-    """With the person of the same name, who may just have a second device."""
-    waiting = list(Device.objects.waiting().order_by("created_at"))
-    if waiting:
-        people = {guest.name.casefold(): guest for guest in guests()}
-        for device in waiting:
-            device.same_name = people.get(device.name.casefold())  # type: ignore[attr-defined]
-    return waiting
+    return list(Device.objects.waiting().order_by("created_at"))
 
 
 def guests() -> list[Guest]:
+    """With their devices, and whether somebody else has the same name."""
     devices = Prefetch("devices", Device.objects.let_in().order_by("-seen_at"))
-    return sorted(Guest.objects.prefetch_related(devices), key=lambda guest: guest.name.casefold())
+    people = sorted(Guest.objects.prefetch_related(devices), key=lambda guest: (guest.name.casefold(), guest.pk))
+    for guest in people:
+        guest.has_namesake = len(named(guest.name, people)) > 1  # type: ignore[attr-defined]
+    return people
+
+
+def named(name: str, people: Iterable[Guest]) -> list[Guest]:
+    return [guest for guest in people if guest.name.casefold() == name.casefold()]
 
 
 @permission_required(MANAGE)
@@ -54,10 +56,13 @@ def private_site(request: HttpRequest) -> HttpResponse:
     access = SiteAccess.current()
     context: dict[str, Any] = {"private": access.private, "possible": SiteAccess.possible()}
     if access.private:
+        people, waiting = guests(), waiting_devices()
+        for device in waiting:  # perhaps the second device of somebody
+            device.same_name = named(device.name, people)  # type: ignore[attr-defined]
         posts = Post.objects.live().order_by("-visible_date")[:5]
         context |= {
-            "waiting": waiting_devices(),
-            "guests": guests(),
+            "waiting": waiting,
+            "guests": people,
             "link": invitation(),
             "posts": [(post, invitation(post)) for post in posts],
         }
@@ -122,6 +127,9 @@ def let_in(request: HttpRequest, pk: int) -> HttpResponse:
         if device is None:  # the second tap on the button, or somebody else was faster
             messages.warning(request, gettext("Nobody is waiting here any more."))
             return redirect("private_site")
+        if not chosen and len(named(device.name, Guest.objects.all())) > 1:
+            messages.error(request, gettext("Please choose who it is."))
+            return redirect("private_site")
         known = get_object_or_404(Guest, pk=chosen) if chosen.isdecimal() else None
         guest = known or Guest.objects.create(name=device.name)
         Device.objects.filter(pk=pk).update(guest=guest, seen_at=timezone.now())
@@ -153,6 +161,18 @@ def add_guest(request: HttpRequest) -> HttpResponse:
         messages.error(request, gettext("Please enter a name."))
         return redirect("private_site")
     return new_link(request, Guest.objects.create(name=name))
+
+
+@permission_required(MANAGE)
+@require_POST
+def rename_guest(request: HttpRequest, pk: int) -> HttpResponse:
+    guest = get_object_or_404(Guest, pk=pk)
+    if name := clean_name(request.POST.get("name", "")):
+        Guest.objects.filter(pk=pk).update(name=name)
+        messages.success(request, gettext("%(old)s is now called %(new)s.") % {"old": guest.name, "new": name})
+    else:
+        messages.error(request, gettext("Please enter a name."))
+    return redirect("private_site")
 
 
 @permission_required(MANAGE)
@@ -210,6 +230,7 @@ urlpatterns = [
     path("private-site/waiting/<int:pk>/refuse/", refuse, name="private_site_refuse"),
     path("private-site/waiting/refuse-all/", refuse_all, name="private_site_refuse_all"),
     path("private-site/guests/add/", add_guest, name="private_site_add_guest"),
+    path("private-site/guests/<int:pk>/rename/", rename_guest, name="private_site_rename_guest"),
     path("private-site/guests/<int:pk>/link/", link_for_guest, name="private_site_link"),
     path("private-site/guests/<int:pk>/remove/", remove_guest, name="private_site_remove_guest"),
     path("private-site/devices/<int:pk>/remove/", remove_device, name="private_site_remove_device"),

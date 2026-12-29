@@ -435,6 +435,13 @@ msgstr "Hier wartet niemand mehr."
 msgid "%(name)s can see your site now."
 msgstr "%(name)s kann deine Seite jetzt sehen."
 
+msgid "Please choose who it is."
+msgstr "Bitte wähle aus, wer es ist."
+
+#, python-format
+msgid "%(old)s is now called %(new)s."
+msgstr "%(old)s heißt jetzt %(new)s."
+
 msgid "Please enter a name."
 msgstr "Bitte gib einen Namen ein."
 
@@ -534,18 +541,24 @@ msgid "knocked on %(date)s"
 msgstr "angeklopft am %(date)s"
 
 #, python-format
-msgid "%(name)s is already in"
-msgstr "%(name)s ist schon drin"
+msgid "%(name)s is already on your list"
+msgstr "%(name)s steht schon auf deiner Liste"
 
 #, python-format
 msgid "last here on %(date)s"
 msgstr "zuletzt hier am %(date)s"
+
+msgid "Several people have this name. You can change their names below."
+msgstr "Mehrere Personen haben diesen Namen. Unten kannst du ihre Namen ändern."
 
 msgid "If in doubt, ask before you say yes."
 msgstr "Frag im Zweifel nach, bevor du Ja sagst."
 
 msgid "Who is it?"
 msgstr "Wer ist es?"
+
+msgid "Please choose"
+msgstr "Bitte auswählen"
 
 msgid "A new person"
 msgstr "Eine neue Person"
@@ -612,6 +625,16 @@ msgstr "Neuer persönlicher Link"
 #, python-format
 msgid "Remove %(name)s"
 msgstr "%(name)s entfernen"
+
+#, python-format
+msgid "Change the name of %(name)s"
+msgstr "Namen von %(name)s ändern"
+
+msgid "Change name"
+msgstr "Namen ändern"
+
+msgid "Save name"
+msgstr "Namen speichern"
 
 msgid "Nobody yet."
 msgstr "Noch niemand."

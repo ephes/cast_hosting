@@ -10,6 +10,7 @@
     .doorway li { padding-block: 1rem; border-top: 1px solid var(--w-color-border-furniture); overflow-wrap: anywhere; }
     .doorway .buttons { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block-start: .75rem; }
     .doorway .buttons form { display: contents; }
+    .doorway .buttons label { max-width: 100%; }
     .doorway .button { min-height: 2.75rem; margin-inline: 0; }
     .doorway .device { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding-block: .25rem; }
     .doorway select, .doorway input[type=text] { width: auto; min-width: 12rem; max-width: 100%; }
@@ -47,18 +48,20 @@
             <li>
               <b>{{ device.name }}</b><br>
               {{ device.kind|default:_("Unknown device") }}, {% blocktranslate with date=device.created_at|date:"SHORT_DATETIME_FORMAT" %}knocked on {{ date }}{% endblocktranslate %}
-              {% if device.same_name %}
-                <br>{% blocktranslate with name=device.same_name.name %}{{ name }} is already in{% endblocktranslate %}{% for other in device.same_name.devices.all %}{% if forloop.first %}: {% else %}; {% endif %}{{ other.kind|default:_("Unknown device") }}, {% blocktranslate with date=other.seen_at|date:"SHORT_DATE_FORMAT" %}last here on {{ date }}{% endblocktranslate %}{% endfor %}.
-                {% translate "If in doubt, ask before you say yes." %}
-              {% endif %}
+              {% for person in device.same_name %}
+                <br>{% blocktranslate with name=person.name %}{{ name }} is already on your list{% endblocktranslate %}: {% for other in person.devices.all %}{% if not forloop.first %}; {% endif %}{% include "hosting/device.html" with device=other only %}{% empty %}{% translate "No device yet" %}{% endfor %}.
+              {% endfor %}
+              {% if device.same_name|length > 1 %}<br>{% translate "Several people have this name. You can change their names below." %}{% endif %}
+              {% if device.same_name %}{% translate "If in doubt, ask before you say yes." %}{% endif %}
               <div class="buttons">
                 <form action="{% url "private_site_let_in" device.pk %}" method="post">
                   {% csrf_token %}
                   {% if guests %}
                     <label>{% translate "Who is it?" %}<br>
-                      <select name="guest">
-                        <option value="">{% translate "A new person" %}</option>
-                        {% for guest in guests %}<option value="{{ guest.pk }}"{% if device.same_name.pk == guest.pk %} selected{% endif %}>{{ guest.name }}</option>{% endfor %}
+                      <select name="guest" required>
+                        {% if device.same_name|length > 1 %}<option value="" selected>{% translate "Please choose" %}</option>{% endif %}
+                        <option value="new">{% translate "A new person" %}</option>
+                        {% for guest in guests %}<option value="{{ guest.pk }}"{% if device.same_name|length == 1 and guest in device.same_name %} selected{% endif %}>{{ guest.name }}{% if guest.has_namesake %} ({% with last=guest.devices.all.0 %}{% if last %}{% include "hosting/device.html" with device=last only %}{% else %}{% translate "No device yet" %}{% endif %}{% endwith %}){% endif %}</option>{% endfor %}
                       </select>
                     </label>
                   {% endif %}
@@ -98,7 +101,7 @@
             <b>{{ guest.name }}</b>
             {% for device in guest.devices.all %}
               <div class="device">
-                <span>{{ device.kind|default:_("Unknown device") }}, {% blocktranslate with date=device.seen_at|date:"SHORT_DATE_FORMAT" %}last here on {{ date }}{% endblocktranslate %}</span>
+                <span>{% include "hosting/device.html" with device=device only %}</span>
                 <a href="{% url "private_site_remove_device" device.pk %}" aria-label="{% blocktranslate with name=guest.name device=device.kind|default:_("Unknown device") %}Remove the device {{ device }} of {{ name }}{% endblocktranslate %}">{% translate "Remove device" %}</a>
               </div>
             {% empty %}
@@ -108,6 +111,14 @@
               <form action="{% url "private_site_link" guest.pk %}" method="post">{% csrf_token %}<button type="submit" class="button button-secondary" aria-label="{% blocktranslate with name=guest.name %}New personal link for {{ name }}{% endblocktranslate %}">{% translate "New personal link" %}</button></form>
               <a class="button button-secondary no" href="{% url "private_site_remove_guest" guest.pk %}" aria-label="{% blocktranslate with name=guest.name %}Remove {{ name }}{% endblocktranslate %}">{% translate "Remove" %}</a>
             </div>
+            <details>
+              <summary aria-label="{% blocktranslate with name=guest.name %}Change the name of {{ name }}{% endblocktranslate %}">{% translate "Change name" %}</summary>
+              <form action="{% url "private_site_rename_guest" guest.pk %}" method="post" class="buttons">
+                {% csrf_token %}
+                <label>{% translate "Name of the person" %}<br><input type="text" name="name" value="{{ guest.name }}" maxlength="40" required autocomplete="off"></label>
+                <button type="submit" class="button button-secondary">{% translate "Save name" %}</button>
+              </form>
+            </details>
           </li>
         {% empty %}
           <li>{% translate "Nobody yet." %}</li>

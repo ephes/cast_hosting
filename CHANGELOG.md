@@ -5,7 +5,8 @@
 - A site can be private, for a family blog. Under "Settings → Private site" the customer closes it: nobody gets anything any more, no
   page, picture, feed or title, except for the editors and the people they let in. These need no account and no password. They open
   a link from the family group, enter their name and knock; one yes, and their device is known for a year from its last visit. People and devices can
-  be removed one by one, with effect at once. A personal link lets somebody in without knocking, once and within a week; a newer one
+  be removed one by one, with effect at once, and people can get another name. If several people have the name of somebody who knocks,
+  nobody is chosen in advance, and the device and the last visit of each tell them apart. A personal link lets somebody in without knocking, once and within a week; a newer one
   ends it, also when both are used at the same moment. Off at first; a
   public site works as before. Needs `migrate` (`hosting.0003`) and `collectstatic`. A private site stays private in a package of
   `export_site`; its guests, their devices and links are not in it. `import_site`, also with `--check`,

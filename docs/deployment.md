@@ -320,6 +320,8 @@ it works as before, with one more query for each request.
   within 30 days has to knock again. A new link ends the old one.
 - **A device** that is let in gets a cookie with a random key for one year, which begins again with every visit. The database has only the
   hash. Removing a device or a person works with the next request, for files too.
+- **Who is it?** Whoever knocks with the name of somebody on the list is probably that person with another device, so this person is chosen already. If several
+  people have the name, the editors have to choose; the list then says which device each of them used last, and when. Names can be changed.
 - **A personal link** (`/welcome/<key>/`) lets one person in without waiting, once and within a week. Only its button uses it up, because chats and mail
   programs open links on their own.
 - **Editors** come in with their login for the CMS. The login page, the [login without a password](#login-without-a-password), and

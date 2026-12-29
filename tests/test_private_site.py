@@ -29,6 +29,7 @@ from django.db.models import FileField
 from django.test import Client
 from django.urls import Resolver404, get_resolver, resolve
 from django.utils import timezone
+from django.utils.formats import date_format
 from wagtail.models import APIToken, Page
 
 from hosting.models import MONTH, WEEK, YEAR, Device, Guest, GuestLink, SiteAccess
@@ -491,7 +492,7 @@ def test_a_second_device_of_the_same_person(grandma, private, parents):
     knock(private, "Opa")
     page = parents.get("/cms/private-site/").text
     guest = Guest.objects.get()
-    assert "Oma Inge ist schon drin: iPhone, Safari, zuletzt hier am" in re.sub(r"\s+", " ", page)
+    assert "Oma Inge steht schon auf deiner Liste: iPhone, Safari, zuletzt hier am" in re.sub(r"\s+", " ", page)
     assert page.count(f'<option value="{guest.pk}" selected>Oma Inge') == 1
     second, third = Device.objects.waiting().order_by("pk")
     parents.post(f"/cms/private-site/waiting/{second.pk}/let-in/", {"guest": guest.pk})
@@ -501,6 +502,56 @@ def test_a_second_device_of_the_same_person(grandma, private, parents):
         ("Oma Inge", 2),
         ("Opa", 1),
     ]
+
+
+def options(page: str) -> dict[str, bool]:
+    """What can be chosen for the only one who is knocking, and whether it is chosen already."""
+    select = re.search(r"<select.*?</select>", page, re.DOTALL)[0]
+    found = re.findall(r"<option([^>]*)>(.*?)</option>", select, re.DOTALL)
+    return {" ".join(html.unescape(text).split()): "selected" in attributes for attributes, text in found}
+
+
+def test_two_people_with_the_same_name(private, parents):
+    """The parents say who it is, and see the devices to tell them apart. Nothing is chosen for them."""
+    day = timezone.now() - timedelta(days=40)
+    first, second, _other = (Guest.objects.create(name=name) for name in ("Oma", "oma", "Opa"))
+    Device.objects.create(guest=first, name="Oma", kind="iPad, Safari", key_hash="1", seen_at=day)
+    Device.objects.create(guest=first, name="Oma", kind="iPhone, Safari", key_hash="2")
+    knock(private, "Oma", HTTP_USER_AGENT="Mozilla/5.0 (Windows) Firefox")
+    page = parents.get("/cms/private-site/").text
+    today = date_format(timezone.localtime(), "SHORT_DATE_FORMAT")
+    assert options(page) == {
+        "Bitte auswählen": True,
+        "Eine neue Person": False,
+        f"Oma (iPhone, Safari, zuletzt hier am {today})": False,
+        "oma (Noch kein Gerät)": False,
+        "Opa": False,
+    }
+    assert "Mehrere Personen haben diesen Namen" in page and "iPad, Safari, zuletzt hier am" in page
+
+    device = Device.objects.waiting().get()
+    let_in = f"/cms/private-site/waiting/{device.pk}/let-in/"
+    for data in ({"guest": ""}, {}):  # an old browser does not insist on a choice
+        assert "Bitte wähle aus, wer es ist" in parents.post(let_in, data, follow=True).text
+    assert Device.objects.waiting().exists() and Guest.objects.count() == 3
+    parents.post(let_in, {"guest": second.pk})
+    assert Device.objects.get(pk=device.pk).guest == second
+
+    knock(private, "Oma")
+    parents.post(f"/cms/private-site/waiting/{Device.objects.waiting().get().pk}/let-in/", {"guest": "new"})
+    assert Guest.objects.filter(name="Oma").count() == 2
+
+
+def test_another_name_for_somebody(grandma, private, parents):
+    guest = Guest.objects.get()
+    rename = f"/cms/private-site/guests/{guest.pk}/rename/"
+    assert f'action="{rename}"' in parents.get("/cms/private-site/").text
+    page = parents.post(rename, {"name": "  Oma\n Hamburg "}, follow=True).text
+    assert "Oma Inge heißt jetzt Oma Hamburg." in page and "<b>Oma Hamburg</b>" in page
+    assert grandma.get("/show/").status_code == 200
+    assert "Bitte gib einen Namen ein" in parents.post(rename, {"name": " "}, follow=True).text
+    guest.refresh_from_db()
+    assert guest.name == "Oma Hamburg"
 
 
 def test_remove_a_device_or_a_person(grandma, private, parents):
