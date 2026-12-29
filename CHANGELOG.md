@@ -10,6 +10,7 @@
   Voxhelm. The late answer brought the order back, and the words of the old recording ended up at the new one.
 - `run_transcripts` hands over one new job at most, as the limit for the whole server assumes. A job whose answer got lost counts at once, keeps
   its place and is asked for first, also with `--no-new`. No migration.
+- `import_site`, also with `--check`, refuses a site with an access for programs (`not_new`). It deleted the access without a word.
 - django-cast comes from the branch `pdcst-stand-1230`: the version of 2026-12-29, evening, with these corrections alone.
 - Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
   was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the

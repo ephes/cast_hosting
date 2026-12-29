@@ -60,6 +60,7 @@ from django.db.models.sql import InsertQuery
 from django.utils.crypto import get_random_string
 from wagtail.images import get_image_model
 from wagtail.models import (
+    APIToken,
     Collection,
     CollectionViewRestriction,
     ModelLogEntry,
@@ -202,6 +203,9 @@ def _check_new_site() -> None:
     if not Podcast.objects.exists():
         used.append("a blog instead of the podcast")
     used += sorted(_changed_settings())
+    # Not in the package, so nothing would replace it: the import would only take it away.
+    if APIToken.objects.filter(revoked_at=None).exists():
+        used.append("an access for programs")
     if used:
         raise PackageError("not_new", ", ".join(used))
 

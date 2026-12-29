@@ -177,7 +177,8 @@ As the user of the site and with its variables, like every command in [deploymen
   then it is in that directory too, or, if the target is on another disk, beside the target under its name with a random part and the ending `.part`. No file that is already there is overwritten or removed. After a kill delete that `.part` by hand. Only the user of the site can read it.
 - **`import_site`** needs a site after `migrate` and `setup_instance`, into which nobody has put anything. A look at the
   CMS does no harm, and neither do changes of the own account, which stays. But a theme that somebody chose there, settings of the newsletter or of transcripts, and
-  collections of the customer would be lost, so the site counts as not new (`not_new`). The directory or bucket for its files has to be new too: it never replaces a file. It unpacks the media to `DATA_DIR/tmp/import-site`, checks everything, moves the files to
+  collections of the customer would be lost, so the site counts as not new (`not_new`). The same holds for an
+  [access for a program](programs.md), which is not in the package: revoke it first, and create a new one after the import. The directory or bucket for its files has to be new too: it never replaces a file. It unpacks the media to `DATA_DIR/tmp/import-site`, checks everything, moves the files to
   their places and replaces all rows in one transaction. After an error or a stop the site is as new as before. After
   a kill or a power cut the database is unchanged too; the next start removes the files that are left over.
   The site may run, but should not be handed over before the end.

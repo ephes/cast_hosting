@@ -34,7 +34,7 @@ from django.core.files.storage import Storage, default_storage
 from django.core.management import CommandError, call_command
 from django.db import migrations
 from django.db.models import CASCADE, CharField, ForeignKey
-from wagtail.models import Collection, ModelLogEntry, Page, PageViewRestriction, Site
+from wagtail.models import APIToken, Collection, ModelLogEntry, Page, PageViewRestriction, Site
 from wagtail.users.models import UserProfile
 
 import hosting
@@ -899,6 +899,19 @@ def test_only_a_new_site_takes_a_package(package, the_site, client, settings):
     before = the_site()
     refused_as(package, "not_new")
     assert the_site() == before
+
+
+def test_an_access_for_programs_is_not_taken_away(package, the_site):
+    """It is not in the package, so the import would only delete it."""
+    token, _value = APIToken.create_token(user=get_user_model().objects.get(), name="Pipeline")
+    refused_as(package, "not_new")
+    with pytest.raises(PackageError) as error:
+        check_package(package, lambda *_: None, full_speed=True)
+    assert error.value.code == "not_new" and "access for programs" in str(error.value)
+    assert APIToken.objects.filter(pk=token.pk, revoked_at=None).exists()
+    token.revoke()
+    put(package)
+    assert Episode.objects.count() == 3
 
 
 def test_files_that_are_already_there_stay(package, the_site):
