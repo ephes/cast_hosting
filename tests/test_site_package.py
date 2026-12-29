@@ -199,6 +199,8 @@ def look_at_new_site(password: str) -> None:
     assert guest.get("/media/cast_audio/folge-1.mp3").status_code == 200  # over the index of references, too
     assert guest.get("/media/cast_audio/folge-2.mp3").status_code == 404  # only in drafts
     assert guest.get("/show/entwurf/").status_code == 404
+    assert '<a href="https://b.example.com/show/">zum Podcast</a>' in guest.get("/impressum/").text
+    assert guest.get("/datenschutz/").status_code == 404
     assert Page.objects.live().search("Eins").count() == 1
     assert Post.objects.get(slug="folge-eins").visible_date.microsecond == 123456
 

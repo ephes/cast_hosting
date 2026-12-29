@@ -306,7 +306,7 @@ def test_number_of_queries_does_not_grow(podcast, guest, django_assert_max_num_q
             assert guest.get(address, headers={"range": "bytes=0-1"}).status_code == 206
 
     Episode.objects.update(live=False)
-    page = 3  # queries for the look of the answer
+    page = 5  # queries for the look of the answer, two of them for its footer
     for address, most in ((audio.mp3.url, 3 + page), (image.file.url, 6 + page)):
         with django_assert_max_num_queries(most):
             assert guest.head(address).status_code == 404

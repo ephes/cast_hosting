@@ -38,6 +38,7 @@ PACKED = tuple(
         "templatebasedirectory transcript transcriptglossaryterm transcriptspeakermapping video voxhelmsettings",
         "cast_comments": "commentauthormeta",
         "django_comments": "comment commentflag",
+        "hosting": "footerpage",
         "taggit": "tag taggeditem",
         "threadedcomments": "threadedcomment",
         "wagtailcore": "collection collectionviewrestriction collectionviewrestriction_groups comment commentreply "

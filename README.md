@@ -41,6 +41,12 @@ The start page of the CMS explains the steps (only for superusers).
    `GUESTCACHE=false` after up to five minutes). It has all episodes, also those with an M4A, Ogg or
    Opus file, and is the address for Apple Podcasts and Spotify.
 
+Below the steps, **Ready for Apple and Spotify** lists what is still missing, with links to the fields. When
+nothing is, it shows the address of the feed and how to submit it.
+
+A new site has two empty drafts, imprint and privacy policy. Write your text and publish them: all pages then link to
+them at the bottom. More such pages are **Page in the footer** below the start page.
+
 The name next to the date is the **Author** of the podcast page, or its title when the field
 is empty.
 

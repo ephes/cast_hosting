@@ -184,3 +184,91 @@ msgstr "Nach oben"
 
 msgid "Apply"
 msgstr "Anwenden"
+
+# The start page of the CMS
+msgid "Back to your account"
+msgstr "Zurück zu deinem Konto"
+
+msgid "Ready for Apple and Spotify"
+msgstr "Bereit für Apple und Spotify"
+
+msgid "The podcast apps ask for this. When all of it is there, you find the address for them here."
+msgstr "Das verlangen die Podcast-Apps. Ist alles da, findest du hier die Adresse zum Einreichen."
+
+msgid "Cover"
+msgstr "Cover"
+
+msgid "Category"
+msgstr "Kategorie"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
+msgid "First episode, published"
+msgstr "Erste Folge, veröffentlicht"
+
+msgctxt "step"
+msgid "done"
+msgstr "erledigt"
+
+msgctxt "step"
+msgid "missing"
+msgstr "fehlt noch"
+
+msgid "<a href=\"%(podcast_url)s\">The page of your podcast</a> has changes that are not published. They count when you publish them."
+msgstr "<a href=\"%(podcast_url)s\">Die Seite deines Podcasts</a> hat Änderungen, die noch nicht veröffentlicht sind. Sie zählen erst, wenn du sie veröffentlichst."
+
+msgid "Everything is there. This is the address of your feed; you submit it once, new episodes follow by themselves."
+msgstr "Alles da. Das ist die Adresse deines Feeds. Du reichst sie einmal ein, neue Folgen kommen dann von selbst in die Apps."
+
+msgid "Address of the feed"
+msgstr "Adresse des Feeds"
+
+msgid "Copy the feed address"
+msgstr "Feed-Adresse kopieren"
+
+msgid "Copied"
+msgstr "Kopiert"
+
+msgid "That did not work. Select the address and copy it."
+msgstr "Das hat nicht geklappt. Markiere die Adresse und kopiere sie."
+
+msgid "<b>Apple Podcasts:</b> Sign in to %(link)s, add a new show with an RSS feed and paste the address. Apple then checks it."
+msgstr "<b>Apple Podcasts:</b> Melde dich bei %(link)s an, leg dort einen neuen Podcast mit RSS-Feed an und füg die Adresse ein. Apple prüft sie dann."
+
+msgid "<b>Spotify:</b> Sign in to %(link)s, add a show that is hosted somewhere else and paste the address. Spotify sends a code to %(email)s."
+msgstr "<b>Spotify:</b> Melde dich bei %(link)s an, füge einen Podcast hinzu, der woanders gehostet wird, und gib die Adresse ein. Spotify schickt einen Code an %(email)s."
+
+msgid "Legal notice and privacy"
+msgstr "Impressum und Datenschutz"
+
+msgid "These pages are waiting as drafts for your text. Once you publish them, every page of your site links to them at the bottom."
+msgstr "Diese Seiten warten als Entwurf auf deinen Text. Sobald du sie veröffentlichst, steht ihr Link auf jeder Seite ganz unten."
+
+msgid "Write “%(title)s”"
+msgstr "„%(title)s“ schreiben"
+
+# Pages in the footer; the first two are their titles and addresses in a new site
+msgid "Legal notice"
+msgstr "Impressum"
+
+msgid "Privacy"
+msgstr "Datenschutz"
+
+msgid "Legal pages"
+msgstr "Rechtliches"
+
+msgid "page in the footer"
+msgstr "Seite in der Fußzeile"
+
+msgid "pages in the footer"
+msgstr "Seiten in der Fußzeile"
+
+msgid "text of the page"
+msgstr "Text der Seite"
+
+msgid "Write the text of this page here and publish it. Until then nobody but you can see it, and after that its link is at the bottom of every page of your site. What a legal notice or a privacy policy has to say depends on your country and on what your site does; if in doubt, ask somebody who knows the law."
+msgstr "Schreibe hier den Text dieser Seite und veröffentliche sie. Bis dahin siehst nur du sie, danach steht ihr Link auf jeder Seite deiner Website ganz unten. Was in ein Impressum oder eine Datenschutzerklärung gehört, hängt von deinem Land ab und davon, was deine Website macht. Frag im Zweifel jemanden, der sich mit Recht auskennt."

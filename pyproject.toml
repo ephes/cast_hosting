@@ -57,3 +57,7 @@ line-length = 119
 
 [tool.ruff.lint]
 select = ["B", "DJ", "E", "F", "I", "SIM", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# as Django writes them
+"hosting/migrations/*" = ["E501"]

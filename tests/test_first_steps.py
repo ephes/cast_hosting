@@ -1,16 +1,18 @@
 """The CMS leads a customer who has never seen it to the first episode."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from cast.models import Audio, Episode, Podcast
+from cast.models import Audio, Episode, ItunesArtWork, Podcast
+from django.contrib.auth.models import Group
 from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
-from wagtail.admin.menu import admin_menu
+from wagtail.admin.menu import admin_menu, reports_menu, settings_menu
 
 from hosting.episodes import PLAYER_ID, put_player
 
@@ -32,6 +34,57 @@ def test_start_page_of_the_cms_leads_to_a_new_episode(editor):
         assert f'href="{address}"' in page.text
         if address.startswith("/"):
             assert editor.get(address).status_code == 200
+
+
+def steps(page) -> dict[str, bool]:
+    found = re.findall(r'href="([^"]+)">([^<]+)</a>\s*<span>(erledigt|fehlt noch)</span>', page.text)
+    return {label: (state == "erledigt", address) for address, label, state in found}
+
+
+def test_checklist_for_the_podcast_apps(editor, silence):
+    podcast = Podcast.objects.get()
+    edit = f"/cms/pages/{podcast.pk}/edit/"
+    form = editor.get(edit).text
+    found = steps(editor.get("/cms/"))
+    assert list(found) == ["Cover", "Kategorie", "Beschreibung", "E-Mail-Adresse", "Erste Folge, veröffentlicht"]
+    assert not any(done for done, _address in found.values())
+    for _done, address in list(found.values())[:4]:
+        path, _, field = address.partition("#")
+        assert path == edit and f'id="{field}"' in form  # the link leads to the field
+
+    # What is only a draft is not in the feed yet.
+    cover = ItunesArtWork(original_width=3000, original_height=3000)
+    cover.original.save("cover.png", ContentFile(b"picture"), save=True)
+    podcast.itunes_artwork = cover
+    podcast.itunes_categories = json.dumps({"Technology": []})
+    podcast.description, podcast.email = "<p>Über Technik</p>", "eva@example.com"
+    revision = podcast.save_revision()
+    page = editor.get("/cms/")
+    assert not any(done for done, _address in steps(page).values())
+    assert "noch nicht veröffentlicht" in page.text
+    revision.publish()
+
+    audio = Audio.objects.create(title="Folge 1", m4a=ContentFile(silence, "folge.m4a"))
+    episode = Episode(title="Folge 1", slug="folge-1", podcast_audio=audio, live=False)
+    podcast.add_child(instance=episode)
+    page = editor.get("/cms/")
+    assert [done for done, _address in steps(page).values()] == [True, True, True, True, False]
+    assert steps(page)["Erste Folge, veröffentlicht"][1] == f"/cms/pages/{episode.pk}/edit/"
+    assert "rss.xml" not in page.text
+
+    episode.save_revision(clean=False).publish()
+    page = editor.get("/cms/")
+    assert not steps(page)
+    address = "https://podcast.example.com/show/feed/podcast/mp3/rss.xml"
+    assert f'value="{address}"' in page.text and "eva@example.com" in page.text
+    assert "https://podcastsconnect.apple.com/" in page.text and "https://creators.spotify.com/" in page.text
+    assert editor.get(address).status_code == 200
+
+
+def test_way_back_to_the_account(editor, settings):
+    assert "Zurück zu deinem Konto" not in editor.get("/cms/").text
+    settings.ACCOUNT_URL = "https://hosting.example.com/podcasts/7/"
+    assert 'href="https://hosting.example.com/podcasts/7/"' in editor.get("/cms/").text
 
 
 def test_first_steps_are_there_in_german(editor, settings):
@@ -121,6 +174,15 @@ def test_publish_is_the_visible_button(editor):
     podcast = Podcast.objects.get()
     page = editor.get(f"/cms/pages/add/cast/episode/{podcast.pk}/").text
     assert page.index('name="action-publish"') < page.index("data-w-dropdown-target", page.index("<footer"))
+    assert 'name="action-submit"' not in page
+
+
+def test_who_may_not_publish_can_still_ask_for_it(editor, django_user_model):
+    helper = django_user_model.objects.create_user("hilfe", password=PASSWORD)
+    helper.groups.add(Group.objects.get(name="Editors"))
+    editor.force_login(helper)
+    page = editor.get(f"/cms/pages/add/cast/episode/{Podcast.objects.get().pk}/").text
+    assert 'name="action-submit"' in page and 'name="action-publish"' not in page
 
 
 def test_upload_asks_for_the_file_after_the_title(editor):
@@ -207,6 +269,15 @@ def test_menu_shows_what_an_episode_needs_and_keeps_the_rest(editor):
     more = [item.name for item in items["more"].menu.menu_items_for_request(request)]
     assert {"transcript", "snippets", "reports", "help", "contributors"} <= set(more)
     assert sorted(before) == sorted([*items.keys() - {"more"}, *more])
+
+
+def test_technical_settings_are_not_in_the_menu(editor):
+    request = editor.get("/cms/").wsgi_request
+    names = {item.url for item in settings_menu.menu_items_for_request(request)}
+    assert {url.split("/")[-2] for url in names} >= {"users", "templatebasedirectory", "newslettersettings"}
+    for hidden in ("workflows", "groups", "sites", "voxhelm"):
+        assert not [url for url in names if hidden in url]
+    assert not [item.url for item in reports_menu.menu_items_for_request(request) if "workflow" in item.url]
 
 
 def test_cover_and_categories_need_no_json(editor):

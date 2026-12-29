@@ -59,6 +59,9 @@ except ValueError:
 if len(PDCST_LOGIN_PUBLIC_KEY) not in {0, 32}:
     raise ImproperlyConfigured("PDCST_LOGIN_PUBLIC_KEY must be 32 bytes in base64.")
 
+# Address of the customer's account on that site. The start page of the CMS leads back to it.
+ACCOUNT_URL = env("ACCOUNT_URL", default="")
+
 # APPS
 # ----------------------------------------------------------------------------
 INSTALLED_APPS = [
@@ -113,6 +116,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "cast.context_processors.site_template_base_dir",
                 "guestcache.csrf.no_token",
+                "hosting.footer.context_processor",
             ],
         },
     },

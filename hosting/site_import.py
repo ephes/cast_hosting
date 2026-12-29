@@ -47,6 +47,7 @@ from wagtail.models import CollectionViewRestriction, Page, PageViewRestriction,
 
 from .feed_import import MIN_FREE_BYTES, DownloadedFile, SteadyWriter
 from .management.commands.setup_instance import follow_environment
+from .models import FooterPage
 from .package_format import (
     FORMAT,
     FORMAT_VERSION,
@@ -82,7 +83,7 @@ IN_A_NEW_SITE = {
     *("wagtailcore.locale", "wagtailcore.modellogentry", "wagtailcore.page", "wagtailcore.pagelogentry"),
     *("wagtailcore.pagesubscription", "wagtailcore.revision", "wagtailcore.site", "wagtailusers.userprofile"),
     *("wagtailcore.workflow", "wagtailcore.workflowpage", "wagtailcore.workflowtask", "wagtailcore.task"),
-    *("wagtailcore.groupapprovaltask", "wagtailcore.groupapprovaltask_groups"),
+    *("wagtailcore.groupapprovaltask", "wagtailcore.groupapprovaltask_groups", "hosting.footerpage"),
 }
 
 # Words of visitors, proofs and history stay as they are, also when they name the old address.
@@ -158,8 +159,11 @@ def _check_new_site() -> None:
         for model in packed_models()
         if model._meta.label_lower not in IN_A_NEW_SITE and model._base_manager.exists()
     ]
-    # The start page, the podcast and Wagtail's root, and one version of each of the two.
-    if Page.objects.count() > 3 or Revision.objects.count() > 2 or get_user_model().objects.count() > 1:
+    # The start page, the podcast and Wagtail's root, and one version of each of the two. Sites from before there were
+    # pages for the footer have none; all others have two drafts, also with one version.
+    drafts = min(FooterPage.objects.not_live().count(), 2)
+    pages, versions = Page.objects.count() - drafts, Revision.objects.count() - drafts
+    if pages > 3 or versions > 2 or get_user_model().objects.count() > 1:
         used.append("more pages, versions or accounts")
     if not Podcast.objects.exists():
         used.append("a blog instead of the podcast")

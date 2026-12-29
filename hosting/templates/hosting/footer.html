@@ -1,0 +1,7 @@
+{% comment %}For the themes without a footer of their own, see hosting/themes.py.{% endcomment %}
+{% load i18n %}
+{% if footer_links %}
+  <footer class="container" style="display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-block: 2rem; grid-column: -2">
+    {% include "hosting/footer_links.html" %}
+  </footer>
+{% endif %}

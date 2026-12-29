@@ -208,7 +208,9 @@ def test_start_page_leads_to_the_podcast(setup_instance, site_client):
     response = site_client.get("/")
     assert (response.status_code, response["Location"]) == (302, "/show/")
     assert TemplateBaseDirectory.objects.get().name == "vue"
-    assert sorted(type(page.specific).__name__ for page in Page.objects.filter(depth__gt=1)) == ["HomePage", "Podcast"]
+    assert sorted(type(page.specific).__name__ for page in Page.objects.filter(depth__gt=1)) == [
+        *("FooterPage", "FooterPage", "HomePage", "Podcast")
+    ]
 
 
 def test_output_leads_to_the_site_without_showing_the_password(setup_instance):

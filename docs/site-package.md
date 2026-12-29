@@ -82,6 +82,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 |---|---|
 | pages with drafts, versions, planned dates, tags, categories, seasons and people | `wagtailcore.page`, `.revision`, `cast.homepage`, `.blog`, `.podcast`, `.post`, `.episode`, `.season`, `.postcategory`, `.posttag`, `.episodecontributor`, `.post_images`, `.post_videos`, `.post_gallery_images`, `.post_audios`, `.post_categories`, `taggit.tag`, `.taggeditem`, `wagtailredirects.redirect`, `wagtailforms.formsubmission` |
 | identity of the episodes for podcast apps (GUID) | `uuid` in `cast.post`, `external_guid` in `cast.episode` |
+| pages in the footer, such as the legal notice | `hosting.footerpage` |
 | audio, chapters, transcripts | `cast.audio`, `.chaptermark`, `.transcript`, `.transcriptspeakermapping`, `.transcriptglossaryterm` |
 | images, cover, video, documents | `wagtailimages.image`, `cast.itunesartwork`, `.video`, `wagtaildocs.document`, `wagtailcore.collection` |
 | people | `cast.contributor`, `.contributorlink`, `.contributorvoicereference` |
@@ -116,7 +117,7 @@ link that is no longer known would look as if it had worked, and the mails would
 
 All other values arrive as they were.
 
-- **Podcast of the new site:** `setup_instance` made an empty one, and it goes. A site with only a blog has no podcast after
+- **Podcast of the new site:** `setup_instance` made an empty one, and it goes, with the two empty drafts for legal notice and privacy. A site with only a blog has no podcast after
   the import, and running `setup_instance` again, as every deploy does, does not bring it back.
 - **Address:** the new site keeps its own, whatever scheme and port the two have, such as `http://127.0.0.1:8123`
   and `https://my-podcast.example.com`. Where texts, links and settings of the site name the old address

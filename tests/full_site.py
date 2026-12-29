@@ -62,6 +62,8 @@ from wagtail.models import (
 )
 from wagtail.users.models import UserProfile
 
+from hosting.models import FooterPage
+
 SECRETS = ["secret-page", "secret-files", "secret-key", "secret-login", "secret-token"]
 SILENCE = (b"\xff\xfb\x90\x00" + bytes(413)) * 40
 
@@ -137,6 +139,9 @@ def fill() -> None:
     podcast.itunes_artwork = cover
     podcast.description = f'<p>Alles auf <a href="{address}/show/">{address}</a> und https://a.example.com.au</p>'
     podcast.save_revision(user=owner).publish()
+    notice = FooterPage.objects.get(slug="impressum")
+    notice.body = f'<p>Eva Alt, <a href="{address}/show/">zum Podcast</a></p>'
+    notice.save_revision(user=owner).publish()
     season = Season.objects.create(podcast=podcast, number=1, name="Eins")
 
     body = [

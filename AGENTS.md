@@ -6,6 +6,7 @@
   `setup_instance`, `import_feed`, `export_site` and `import_site` commands, the login from the management site, feed
   addresses for local media, media delivery and who may have which file (`media_access.py`),
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
+  pages like an imprint and their links in every theme (`models.py`, `footer.py`),
   and the corrections of Wagtail for threads (`threads.py`) and for its autosave
   (`static/hosting/autosave.js`). Podcast features belong into
   django-cast, looks into the theme packages.

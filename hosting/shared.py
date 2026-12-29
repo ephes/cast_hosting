@@ -13,6 +13,7 @@ from hosting.threads import fill_registers
 MAY_DIFFER = {
     "SECRET_KEY",
     "PDCST_LOGIN_PUBLIC_KEY",
+    "ACCOUNT_URL",
     "LANGUAGE_CODE",
     "TIME_ZONE",
     "STORAGES",  # keys and folder in S3; MEDIA_STORAGE has to be the same, because it decides about an address

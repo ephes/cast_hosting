@@ -9,7 +9,7 @@ _data_dir = tempfile.mkdtemp(prefix="cast-hosting-tests-")
 atexit.register(shutil.rmtree, _data_dir, ignore_errors=True)
 
 # DATABASE_URL may choose a PostgreSQL server for the test database.
-for _name in ("DJANGO_CACHE_LOCATION", "DJANGO_DEBUG", "EMAIL_URL", "MEDIA_STORAGE"):
+for _name in ("ACCOUNT_URL", "DJANGO_CACHE_LOCATION", "DJANGO_DEBUG", "EMAIL_URL", "MEDIA_STORAGE"):
     os.environ.pop(_name, None)
 os.environ.update(
     {

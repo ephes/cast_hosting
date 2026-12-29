@@ -1,0 +1,7 @@
+{% extends "cast/vue/base.html" %}
+{% load i18n %}
+{% block site_links %}
+  {% if footer_links %}
+    <nav class="cv-footer__links cv-links" aria-label="{% translate "Legal pages" %}">{% include "hosting/footer_links.html" %}</nav>
+  {% endif %}
+{% endblock site_links %}

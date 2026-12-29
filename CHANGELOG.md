@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The start page of the CMS says what Apple Podcasts and Spotify still need: cover, category, description, email address
+  and a first episode, each with a link to its field. When everything is there, it shows the address of the feed with a
+  button to copy it, and how to submit the podcast. With `ACCOUNT_URL` it also leads back to the account of the customer.
+- Imprint and privacy policy: `setup_instance` creates both as empty drafts in a new site, the start page of the CMS
+  asks for them, and once published they are linked at the bottom of every page in all themes. The site writes no legal
+  text. In a site that exists already, add a "Page in the footer" below the start page.
+- New podcasts start without comments; they can be switched on for the podcast and for every episode. Existing ones
+  stay as they are.
+- The menu of the CMS no longer has workflows, groups, sites and Voxhelm. "Submit to Moderators approval" is only
+  offered to people who may not publish themselves.
+- Needs `migrate` (`hosting.0001`). Packages of `export_site` have a new file `hosting.footerpage`.
 - django-cast of 2026-12-29. Every feed has all episodes, each with the file there is: one with an M4A was missing in the
   MP3 feed, which is the one that Apple Podcasts and Spotify get. Addresses and GUIDs stay. The show notes in the feed
   are only the text of the episode, and `itunes:explicit` says `true` or `false`. A new audio has one field for its

@@ -13,8 +13,12 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.urls import reverse
+from django.utils.text import slugify
+from django.utils.translation import gettext
 from wagtail.coreutils import get_supported_content_language_variant
 from wagtail.models import Locale, Page, Site
+
+from hosting.models import FooterPage
 
 PODCAST_SLUG = "show"
 NOT_EXPLICIT = 2  # django-cast starts with yes
@@ -125,7 +129,15 @@ class Command(BaseCommand):
         if not was_deleted:
             start_page = HomePage(title=title, slug="start", owner=editor)
             Page.get_first_root_node().add_child(instance=start_page)
-        podcast = Podcast(title=title, slug=PODCAST_SLUG, owner=editor, author=title, explicit=NOT_EXPLICIT)
+        podcast = Podcast(
+            title=title,
+            slug=PODCAST_SLUG,
+            owner=editor,
+            author=title,
+            explicit=NOT_EXPLICIT,
+            # Whoever wants comments answers for them, also in the privacy policy.
+            comments_enabled=False,
+        )
         start_page.add_child(instance=podcast)
         podcast.save_revision(user=editor).publish()
         if was_deleted:
@@ -135,6 +147,10 @@ class Command(BaseCommand):
             return podcast
         start_page.alias_for_page = podcast
         start_page.save_revision(user=editor).publish()
+        for name in (gettext("Legal notice"), gettext("Privacy")):
+            page = FooterPage(title=name, slug=slugify(name), owner=editor, live=False)
+            start_page.add_child(instance=page)
+            page.save_revision(user=editor, clean=False)  # the text is still missing
 
         site.root_page = start_page
         site.site_name = title

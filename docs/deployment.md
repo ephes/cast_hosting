@@ -32,6 +32,7 @@ its virtual environment and static files.
 | `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, the login page offers no new password by mail, and newsletters send nothing. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `noreply@<host>` | Sender of the mails. |
 | `PDCST_LOGIN_PUBLIC_KEY` | empty | Public key of the management site that may sign the editor in, see [Login without a password](#login-without-a-password). |
+| `ACCOUNT_URL` | empty | Page of the management site where the customer manages this podcast, such as `https://example.com/podcasts/12/`. The start page of the CMS links to it. |
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
 | `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
 | `DJANGO_STATIC_ROOT` | `staticfiles/` in the code | Target of `collectstatic`. |
@@ -61,6 +62,10 @@ printf '%s\n' "$PASSWORD" | .venv/bin/python manage.py setup_instance \
 `setup_instance` creates the start page, the podcast at `/show/`, the theme setting and
 the editor account, and prints the addresses of the site, the feed and the CMS. Either
 everything is created or nothing.
+
+A new podcast has comments switched off, and next to it are two empty drafts, imprint and privacy policy, in the language
+of the site. The customer writes the text; only then can they be published, and all pages link to them. Later runs create
+neither, so a site that was there before, or whose drafts were deleted, stays as it is.
 
 - `--theme` is one of `bootstrap5`, `vue`, `react`, `svelte`, `webcomponents`, `bootstrap4`, `plain`.
 - The language comes from `DJANGO_LANGUAGE_CODE`.

@@ -1,0 +1,10 @@
+{% load i18n %}
+<section class="w-panel w-mb-10" aria-labelledby="footer-pages">
+  <h2 id="footer-pages" class="w-h3">{% translate "Legal notice and privacy" %}</h2>
+  <p>{% translate "These pages are waiting as drafts for your text. Once you publish them, every page of your site links to them at the bottom." %}</p>
+  <div style="display: flex; flex-wrap: wrap; gap: .75rem">
+    {% for page in drafts %}
+      <span><a class="button button-secondary" href="{% url "wagtailadmin_pages:edit" page.pk %}">{% blocktranslate with title=page.get_admin_display_title %}Write “{{ title }}”{% endblocktranslate %}</a></span>
+    {% endfor %}
+  </div>
+</section>
