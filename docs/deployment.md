@@ -331,8 +331,12 @@ process of its own and for one of a shared parent. No other process has to run.
   during the upload of one audio the customer has to start again.
 - **Limits.** One job of a site at a time; what is above the limits of a day waits until the next one, and the page says so. A
   recording that is too long or too large is refused at once. Jobs that failed count too.
+- **One new job in a run**, so a server that starts a run for one free place never gives away two. If Voxhelm's answer to a new job gets lost, nobody
+  knows whether it has the job. So it counts already while it is sent, and the next runs ask for it first, also with `--no-new`;
+  until that is clear no other order of the site begins.
+- **The audio is replaced, or a finished transcript arrives, during a run.** The order is over then, whatever Voxhelm answers later.
 - **A limit for the whole server.** `run_transcripts --no-new` looks after the running job and starts none; the page then says that it
-  goes on tomorrow at the latest. The jobs of a site since a moment are
+  goes on tomorrow at the latest. One whose answer got lost has its place already and goes on. The jobs of a site since a moment are
   `SELECT count(*) FROM hosting_transcriptjob WHERE started_at >= …` (UTC).
 - **Voxhelm is not there.** The order waits, and the page says so. After `CAST_VOXHELM_POLL_TIMEOUT` it ends with the
   offer to try again. Saving and publishing never wait for Voxhelm. The page has only sentences for the

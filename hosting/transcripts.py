@@ -4,6 +4,9 @@ django-cast knows how to upload an audio, submit its job and take over the resul
 sites adds: one job at a time, limits for a day, patience while Voxhelm cannot be reached, and sentences that a
 customer understands. Django's database task of an attempt is its place in the queue. It stays until the attempt
 has ended, so nothing is lost when a run is stopped, and its ``run_after`` says when the next run has something to do.
+
+While a run waits for Voxhelm, the site goes on: somebody replaces the audio, sends a finished transcript or starts
+again. So a run changes an order only as long as it is what the run knows, see ``Order.change``.
 """
 
 import logging
@@ -15,6 +18,7 @@ from cast.voxhelm import TERMINAL_JOB_STATES, VoxhelmClient, VoxhelmConnectionEr
 from cast.voxhelm.uploads import AudioUpload
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.db.models import QuerySet, Sum
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
@@ -37,29 +41,48 @@ LATER = timedelta(hours=1)
 class Order:
     row: DBTaskResult
     generation: TranscriptGeneration
+    next_look: datetime | None = None
 
     @property
     def current(self) -> QuerySet[TranscriptGeneration]:
-        """Empty as soon as the customer has deleted the audio or started again."""
+        """Empty as soon as the customer has deleted or replaced the audio or started again."""
         return TranscriptGeneration.objects.filter(pk=self.generation.pk, attempt_id=self.generation.attempt_id)
+
+    @property
+    def was_tried(self) -> bool:
+        """An earlier run or this one has tried to hand it over."""
+        return bool(self.row.worker_ids)
 
     @property
     def rows(self) -> QuerySet[DBTaskResult]:
         attempt = str(self.generation.attempt_id)
         return DBTaskResult.objects.filter(backend_name=self.row.backend_name, args_kwargs__kwargs__attempt_id=attempt)
 
+    def change(self, **changes: object) -> bool:
+        """Only if nobody else has changed it since this run looked at it; otherwise the order is over."""
+        known = self.generation
+        if self.current.filter(status=known.status, voxhelm_job_id=known.voxhelm_job_id).update(**changes):
+            for name, value in changes.items():
+                setattr(known, name, value)
+            return True
+        logger.info("The transcript of audio %s was ended or started again meanwhile.", known.audio_id)
+        self.rows.delete()
+        return False
+
     def wait(self, until: datetime, reason: str = "", **changes: object) -> None:
         """Django-cast shows the reason below the state."""
         # While it waits for a run nothing runs, whatever a run that was stopped has left.
         status = Status.RUNNING if self.generation.voxhelm_job_id else Status.QUEUED
-        self.current.update(status=status, error_message=reason, completed_at=None, **changes)
+        if not self.change(status=status, error_message=reason, completed_at=None, **changes):
+            return
+        self.next_look = until
         self.row.status, self.row.run_after = TaskResultStatus.READY, until
         self.row.save(update_fields=["status", "run_after"])
         self.rows.exclude(pk=self.row.pk).delete()  # django-cast's own next look
 
     def fail(self, reason: str) -> None:
         now = timezone.now()
-        self.current.update(status=Status.FAILED, error_message=reason, completed_at=now, updated_at=now)
+        self.change(status=Status.FAILED, error_message=reason, completed_at=now, updated_at=now)
         self.rows.delete()
 
 
@@ -94,6 +117,14 @@ def midnight() -> datetime:
     return timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+def place_of(generation: TranscriptGeneration) -> QuerySet[TranscriptJob]:
+    """Counts a job before Voxhelm has it, because nobody knows if it does when the answer gets lost.
+
+    The ``task_ref`` stands for the job until then. With the same one Voxhelm answers with the job that it already has.
+    """
+    return TranscriptJob.objects.filter(job_id=generation.task_ref)
+
+
 def fits_into_today(audio: Audio) -> bool:
     today = TranscriptJob.objects.filter(started_at__gte=midnight())
     seconds = today.aggregate(sum=Sum("seconds"))["sum"] or 0
@@ -120,6 +151,7 @@ class Run:
         except ImproperlyConfigured as error:
             logger.error("Voxhelm is not configured: %s", error)
         self.reachable: bool | None = None
+        self.tried: Order | None = None  # a run hands over one job at most
 
     def __call__(self) -> None:
         orders = open_orders()
@@ -127,18 +159,20 @@ class Run:
             if order.generation.voxhelm_job_id:
                 self.look_after(order)
         waiting = [order for order in orders if not order.generation.voxhelm_job_id]
-        # First the one whose run was stopped.
-        for order in sorted(waiting, key=lambda order: order.generation.status != Status.RUNNING):
+        # First the one that Voxhelm may already have: its answer got lost, or its run was stopped.
+        for order in sorted(waiting, key=lambda order: not order.was_tried):
             self.start(order)
+            if order.was_tried and self.tried is None:
+                self.tried = order
 
     # A JOB OF VOXHELM
     # ------------------------------------------------------------------------
     def look_after(self, order: Order) -> None:
         generation = order.generation
         self.count(generation)
-        if generation.status == Status.QUEUED:  # taken up again after it was interrupted
-            generation.started_at = timezone.now()
-            order.current.update(status=Status.RUNNING, started_at=generation.started_at)
+        taken_up_again = generation.status == Status.QUEUED  # after it was interrupted
+        if taken_up_again and not order.change(status=Status.RUNNING, started_at=timezone.now()):
+            return
         state = "away"
         if self.client is not None:
             try:
@@ -175,21 +209,25 @@ class Run:
     @staticmethod
     def count(generation: TranscriptGeneration) -> None:
         """For the limits of the day. A job that is taken up again counts once."""
-        TranscriptJob.objects.get_or_create(
-            job_id=generation.voxhelm_job_id,
-            defaults={"started_at": timezone.now(), "seconds": seconds_of(generation.audio)},
-        )
+        with transaction.atomic():
+            TranscriptJob.objects.get_or_create(
+                job_id=generation.voxhelm_job_id,
+                defaults={"started_at": timezone.now(), "seconds": seconds_of(generation.audio)},
+            )
+            place_of(generation).delete()
 
     # THE NEXT ONE
     # ------------------------------------------------------------------------
     def start(self, order: Order) -> None:
         now = timezone.now()
+        counted = place_of(order.generation).filter(started_at__gte=midnight()).exists()
         if refusal := self.refusal(order.generation.audio):
             order.fail(refusal)
-        elif self.another_one_runs(order):
+        elif self.tried is not None or self.another_one_runs(order):
             text = _("Another transcript is being generated. This one begins after it by itself.")
-            order.wait(now + SOON, text, updated_at=now)
-        elif not fits_into_today(order.generation.audio):
+            until = self.tried.next_look if self.tried is not None else None
+            order.wait(until or now + SOON, text, updated_at=now)
+        elif not counted and not fits_into_today(order.generation.audio):
             text = _(
                 "The limit of today is reached: at most %(count)s transcripts and %(hours)s hours of audio in a day. "
                 "It goes on by itself from tomorrow."
@@ -198,7 +236,7 @@ class Run:
                 "hours": floatformat(settings.TRANSCRIPT_HOURS_PER_DAY, -1),
             }
             order.wait(min(now + LATER, midnight() + timedelta(days=1)), text, updated_at=now)
-        elif not self.may_start:
+        elif not counted and not self.may_start:
             text = _("Many transcripts were generated today. It goes on by itself, tomorrow at the latest.")
             order.wait(min(now + LATER, midnight() + timedelta(days=1)), text, updated_at=now)
         elif not self.is_reachable():
@@ -249,6 +287,13 @@ class Run:
     def work_on(self, order: Order) -> None:
         """Upload the audio and submit its job, or take over the result."""
         order.row.claim("run_transcripts")
+        place, was_open = place_of(order.generation), False
+        if not order.generation.voxhelm_job_id:
+            was_open = place.exists()  # an earlier answer got lost
+            TranscriptJob.objects.update_or_create(
+                job_id=order.generation.task_ref,
+                defaults={"started_at": timezone.now(), "seconds": seconds_of(order.generation.audio)},
+            )
         task, failure = order.row.args_kwargs, None
         try:
             order.row.task.call(*task["args"], **task["kwargs"])
@@ -259,9 +304,15 @@ class Run:
             order.rows.delete()
             return
         order.generation = generation
+        refused = failure is not None and not is_away(failure) and not was_open
         if generation.voxhelm_job_id:
             self.count(generation)
-        if generation.status == Status.SUCCEEDED:
+            place.delete()  # django-cast may have changed the task_ref
+        elif refused or not generation.voxhelm_upload:  # django-cast notes the upload before it submits the job
+            place.delete()
+        # Whoever ends an order gives it another attempt_id, see above. If not, at least django-cast raises its own
+        # failures, and this one is none.
+        if generation.status == Status.SUCCEEDED or (failure is None and generation.status == Status.FAILED):
             order.rows.delete()
         elif failure is None:
             order.wait(timezone.now() + SOON)

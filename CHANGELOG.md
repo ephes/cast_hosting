@@ -6,6 +6,10 @@
   `files_revision` of the audio from the answers of the API. If the episode has another recording by then, the answer is `409`
   `audio_changed`. Before, a request that was sent twice, or one that arrived while somebody chose another audio, put the transcript
   at the wrong recording. Chapters can be sent with `base_files_revision` too. See `docs/programs.md`. No migration.
+- A transcript that is being generated stays ended when somebody replaces the audio while `run_transcripts` waits for
+  Voxhelm. The late answer brought the order back, and the words of the old recording ended up at the new one.
+- `run_transcripts` hands over one new job at most, as the limit for the whole server assumes. A job whose answer got lost counts at once, keeps
+  its place and is asked for first, also with `--no-new`. No migration.
 - django-cast comes from the branch `pdcst-stand-1230`: the version of 2026-12-29, evening, with these corrections alone.
 - Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
   was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the

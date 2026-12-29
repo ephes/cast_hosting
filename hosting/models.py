@@ -56,7 +56,10 @@ class FooterPage(Page):
 
 
 class TranscriptJob(models.Model):
-    """A job that Voxhelm got. It stays when its audio is deleted, because the limits of a day count it."""
+    """A job that Voxhelm got. It stays when its audio is deleted, because the limits of a day count it.
+
+    A job whose answer got lost has the ``task_ref`` of its order as ``job_id`` until Voxhelm tells its own.
+    """
 
     job_id = models.CharField(max_length=255, unique=True)
     started_at = models.DateTimeField(db_index=True)

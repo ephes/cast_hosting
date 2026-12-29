@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 from cast.models import Audio, Contributor, Episode, EpisodeContributor, Podcast, Transcript, TranscriptGeneration
-from cast.voxhelm import VoxhelmTranscriptService
+from cast.voxhelm import VoxhelmClient, VoxhelmTranscriptService
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import call_command
@@ -20,6 +20,7 @@ from wagtail.models import Site
 
 from hosting.models import TranscriptJob
 from hosting.package_format import one_at_a_time
+from hosting.transcripts import Run
 
 from .fake_voxhelm import KEY, FakeVoxhelm
 
@@ -145,6 +146,115 @@ def test_named_voices_are_in_the_files_of_the_feed(editor, episode, click, voxhe
         assert "SPEAKER_" not in text  # the other voice has no name yet
 
 
+# SOMEBODY CHANGES SOMETHING WHILE A RUN WAITS FOR VOXHELM
+# ----------------------------------------------------------------------------
+def replace_audio(episode, content: bytes) -> None:
+    audio = Audio.objects.get(pk=episode.podcast_audio_id)
+    audio.mp3 = ContentFile(content, "neuer-schnitt.mp3")
+    audio.save()
+
+
+@pytest.fixture
+def meanwhile(monkeypatch):
+    """Do something between the answer of Voxhelm and what the run makes of it."""
+
+    def meanwhile(change, name: str = "get_job"):
+        original = getattr(VoxhelmClient, name)
+
+        def answer(*args, **kwargs):
+            monkeypatch.setattr(VoxhelmClient, name, original)
+            try:
+                return original(*args, **kwargs)
+            finally:
+                change()
+
+        monkeypatch.setattr(VoxhelmClient, name, answer)
+
+    return meanwhile
+
+
+@pytest.mark.parametrize("late", ["queued", "running", "succeeded", "failed", "away", "too slow"])
+def test_a_late_answer_does_not_bring_back_what_a_new_audio_ended(
+    editor, episode, click, voxhelm, silence, meanwhile, late
+):
+    click(episode)
+    run()
+    if late == "away":
+        voxhelm.down = 502
+    elif late == "too slow":
+        let_time_pass(hours=7)
+    else:
+        voxhelm.jobs[0]["state"] = late
+    meanwhile(lambda: replace_audio(episode, silence * 2))
+    run()
+    assert state(episode).status == Status.FAILED
+    assert "Die Audiodatei wurde ausgetauscht" in edit_page(editor, episode)
+    assert not DBTaskResult.objects.exists()
+    voxhelm.down, voxhelm.jobs[0]["state"] = 0, "succeeded"
+    run()
+    assert state(episode).status == Status.FAILED and not Transcript.objects.exists()
+
+    # The new file gets a job of its own.
+    click(episode)
+    run()
+    assert len(voxhelm.jobs) == 2 and list(voxhelm.uploads.values()) == [len(silence), 2 * len(silence)]
+
+
+@pytest.mark.parametrize("path", ["/v1/uploads", "/v1/jobs"])
+@pytest.mark.parametrize("lost", [False, True])
+def test_a_new_audio_during_the_upload(episode, click, voxhelm, silence, meanwhile, path, lost):
+    click(episode)
+    voxhelm.lose = path if lost else ""
+    meanwhile(
+        lambda: replace_audio(episode, silence * 2),
+        "stage_upload" if path == "/v1/uploads" else "submit_transcription_job",
+    )
+    run()
+    voxhelm.lose = ""
+    run()
+    assert state(episode).status == Status.FAILED and not DBTaskResult.objects.exists()
+    assert TranscriptJob.objects.count() == 1  # whether Voxhelm has it or not
+
+
+def test_a_new_audio_right_after_a_failure_of_voxhelm(episode, click, voxhelm, silence, monkeypatch):
+    """django-cast has already noted the failure, which the run takes for a passing one."""
+    may_try_again = Run.may_try_again
+
+    def replaced_meanwhile(self, order):
+        replace_audio(episode, silence * 2)
+        return may_try_again(self, order)
+
+    click(episode)
+    voxhelm.lose = "/v1/jobs"
+    monkeypatch.setattr(Run, "may_try_again", replaced_meanwhile)
+    run()
+    assert state(episode).status == Status.FAILED and not DBTaskResult.objects.exists()
+
+
+def test_a_new_start_during_a_late_answer(episode, click, voxhelm, silence, meanwhile):
+    def start_again():
+        replace_audio(episode, silence * 2)
+        click(episode)
+
+    click(episode)
+    run()
+    meanwhile(start_again)
+    run()
+    assert state(episode).status == Status.QUEUED and DBTaskResult.objects.count() == 1
+    run()
+    assert state(episode).status == Status.RUNNING and len(voxhelm.jobs) == 2
+
+
+def test_an_end_that_keeps_the_attempt(episode, click, voxhelm, meanwhile):
+    """Whoever ends an order: the state alone is enough."""
+    click(episode)
+    run()
+    meanwhile(lambda: TranscriptGeneration.objects.update(status=Status.FAILED, error_message="Ende"))
+    run()
+    assert (state(episode).status, state(episode).error_message) == (Status.FAILED, "Ende")
+    assert not DBTaskResult.objects.exists()
+
+
 # WITHOUT ACCESS
 # ----------------------------------------------------------------------------
 @pytest.mark.parametrize("missing", ["CAST_VOXHELM_API_BASE", "CAST_VOXHELM_API_KEY"])
@@ -223,6 +333,79 @@ def test_one_job_at_a_time(editor, episode, click, voxhelm, silence):
     assert state(episode).status == Status.SUCCEEDED
     assert len(voxhelm.jobs) == 2 and state(second).status == Status.RUNNING
     assert state(second).error_message == ""
+
+
+def test_a_run_hands_over_one_job(episode, click, voxhelm, silence, monkeypatch):
+    """The server counts one for each run, also when Voxhelm is done with it at once."""
+    second = new_episode(silence, "Folge 2")
+    click(episode)
+    click(second)
+    submit = voxhelm.submit
+
+    def done_at_once(payload):
+        answer = submit(payload)
+        voxhelm.jobs[-1]["state"] = "succeeded"
+        return answer
+
+    monkeypatch.setattr(voxhelm, "submit", done_at_once)
+    run()
+    assert (len(voxhelm.jobs), TranscriptJob.objects.count()) == (1, 1)
+    assert state(episode).status == Status.SUCCEEDED and state(second).status == Status.QUEUED
+    run()
+    assert (len(voxhelm.jobs), TranscriptJob.objects.count()) == (2, 2)
+    assert state(second).status == Status.SUCCEEDED
+
+
+def test_a_job_whose_answer_got_lost_keeps_its_place(editor, episode, click, voxhelm, silence, settings):
+    """With the last free place of the day, of the site and of the server."""
+    settings.TRANSCRIPTS_PER_DAY = 1
+    second = new_episode(silence, "Folge 2")
+    click(episode)
+    click(second)
+    voxhelm.lose = "/v1/jobs"
+    run()
+    # Voxhelm has a job that the site does not know, and it counts.
+    assert (len(voxhelm.jobs), TranscriptJob.objects.count()) == (1, 1)
+    assert state(episode).voxhelm_job_id == ""
+    assert "Gerade entsteht ein anderes Transkript." in edit_page(editor, second)
+    first_row, second_row = DBTaskResult.objects.order_by("enqueued_at")
+    assert second_row.run_after == first_row.run_after  # or the first would use up its attempts in no time
+    voxhelm.lose = ""
+    run(no_new=True)  # the server has no place left, but this one is taken already
+    assert state(episode).status == Status.RUNNING
+    assert [job.job_id for job in TranscriptJob.objects.all()] == [voxhelm.jobs[0]["id"]]
+    voxhelm.jobs[0]["state"] = "succeeded"
+    run(no_new=True)
+    assert state(episode).status == Status.SUCCEEDED
+    run()
+    assert len(voxhelm.jobs) == 1 and LIMIT in edit_page(editor, second)
+
+
+def test_the_one_with_a_lost_answer_goes_first(episode, click, voxhelm, silence):
+    second = new_episode(silence, "Folge 2")
+    click(second)
+    voxhelm.lose = "/v1/jobs"
+    run()
+    click(episode)
+    enqueued = DBTaskResult.objects.order_by("enqueued_at").first().enqueued_at
+    DBTaskResult.objects.filter(worker_ids=[]).update(enqueued_at=enqueued - timedelta(hours=1))
+    voxhelm.lose = ""
+    run()
+    assert state(second).status == Status.RUNNING and state(episode).status == Status.QUEUED
+    assert len(voxhelm.jobs) == 1
+
+
+def test_a_place_of_yesterday_counts_again(episode, click, voxhelm, settings):
+    settings.TRANSCRIPTS_PER_DAY = 1
+    click(episode)
+    voxhelm.lose = "/v1/jobs"
+    run()
+    TranscriptJob.objects.update(started_at=timezone.now() - timedelta(days=1))
+    run(no_new=True)
+    assert state(episode).status == Status.QUEUED and state(episode).voxhelm_job_id == ""
+    voxhelm.lose = ""
+    run()
+    assert TranscriptJob.objects.get().started_at > timezone.now() - timedelta(minutes=1)
 
 
 @pytest.mark.parametrize(("name", "value"), [("TRANSCRIPTS_PER_DAY", 1), ("TRANSCRIPT_HOURS_PER_DAY", 1.5)])
@@ -355,6 +538,7 @@ def test_a_connection_that_always_breaks_during_the_upload(editor, episode, clic
     for _ in range(4):
         run()
     assert len(voxhelm.uploads) == 3
+    assert not TranscriptJob.objects.exists()  # without a complete upload there is no job
     assert "Die Rechner für Transkripte waren nicht erreichbar." in edit_page(editor, episode)
 
 
@@ -397,6 +581,8 @@ def test_technical_messages_are_only_in_the_log(
         "error of our own": "no such table",
     }[problem]
     assert details in caplog.text and details not in page
+    # What Voxhelm refused is no job, and a place is for a job.
+    assert TranscriptJob.objects.count() == (problem in {"job failed", "job is gone"})
     assert "old-key" not in caplog.text
     assert not DBTaskResult.objects.exists()
 
@@ -441,6 +627,30 @@ def test_a_run_that_is_killed_loses_nothing(editor, episode, click, voxhelm, mon
         run()
     run()
     assert state(episode).status == Status.SUCCEEDED and not DBTaskResult.objects.exists()
+
+
+def test_a_job_counts_once_after_a_kill(episode, click, voxhelm, monkeypatch):
+    def killed(*args, **kwargs):
+        raise Killed
+
+    click(episode)
+    with monkeypatch.context() as patch, pytest.raises(Killed):
+        patch.setattr(VoxhelmClient, "look_at_job", killed)  # django-cast has just noted the job
+        run()
+    assert state(episode).voxhelm_job_id
+    run()
+    assert [job.job_id for job in TranscriptJob.objects.all()] == [voxhelm.jobs[0]["id"]]
+
+
+def test_a_refusal_after_a_lost_answer_keeps_the_place(episode, click, voxhelm, settings):
+    click(episode)
+    voxhelm.lose = "/v1/jobs"
+    run()
+    voxhelm.lose = ""
+    settings.CAST_VOXHELM_API_KEY = "old-key"
+    run()
+    assert state(episode).status == Status.FAILED
+    assert len(voxhelm.jobs) == TranscriptJob.objects.count() == 1
 
 
 def test_an_audio_that_kills_every_run_is_given_up(editor, episode, click, voxhelm, monkeypatch):
