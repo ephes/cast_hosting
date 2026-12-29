@@ -17,7 +17,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from cast.models import Audio, Episode, Podcast, Post
+from cast.models import (
+    Audio,
+    Episode,
+    NewsletterSettings,
+    Podcast,
+    Post,
+    TemplateBaseDirectory,
+    VoxhelmSettings,
+)
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -25,7 +33,8 @@ from django.core.files.storage import Storage, default_storage
 from django.core.management import CommandError, call_command
 from django.db import migrations
 from django.db.models import CASCADE, CharField, ForeignKey
-from wagtail.models import Page, PageViewRestriction
+from wagtail.models import Collection, ModelLogEntry, Page, PageViewRestriction, Site
+from wagtail.users.models import UserProfile
 
 import hosting
 from hosting import package_format, site_export, site_import
@@ -823,8 +832,15 @@ def test_only_a_new_site_takes_a_package(package, the_site, client, settings):
     client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
     client.login(username="redaktion", password=PASSWORD)
     podcast = Podcast.objects.get()
-    for address in ("/cms/", "/cms/pages/", f"/cms/pages/{podcast.pk}/edit/", "/cms/settings/", "/show/", "/"):
-        client.get(address)  # a look at the site leaves settings and sessions
+    settings_of_the_site = [f"/cms/settings/cast/{name}/" for name in ("templatebasedirectory", "newslettersettings")]
+    pages = ["/cms/", "/cms/pages/", f"/cms/pages/{podcast.pk}/edit/", "/cms/account/", "/show/", "/"]
+    for address in pages + settings_of_the_site:
+        client.get(address, follow=True)  # a look at the site leaves settings and sessions
+    assert NewsletterSettings.objects.exists() and UserProfile.objects.exists()
+    # The account stays, so its owner may have edited it, and a program may choose a theme while it sets up a site.
+    ModelLogEntry.objects.log_action(get_user_model().objects.get(), "wagtail.edit")
+    TemplateBaseDirectory.objects.update(name="plain")
+    check_package(package, lambda *_: None, full_speed=True)
     put(package)
     assert Episode.objects.count() == 3
     before = the_site()
@@ -843,6 +859,37 @@ def test_files_that_are_already_there_stay(package, the_site):
 def test_an_edited_podcast_is_not_overwritten(package, the_site):
     Podcast.objects.get().save_revision()
     refused_as(package, "not_new")
+
+
+def choose_a_theme(client) -> None:
+    site = Site.objects.get()
+    assert client.post(f"/cms/settings/cast/templatebasedirectory/{site.pk}/", {"name": "plain"}).status_code == 302
+
+
+def set_up_the_newsletter(client) -> None:
+    NewsletterSettings.objects.create(site=Site.objects.get(), reply_to="abo@example.org")
+
+
+def set_up_transcripts(client) -> None:
+    VoxhelmSettings.objects.create(site=Site.objects.get(), diarization_enabled=False)
+
+
+def add_a_collection(client) -> None:
+    root = Collection.get_first_root_node()
+    assert client.post("/cms/collections/add/", {"name": "Fotos", "parent": root.pk}).status_code == 302
+
+
+@pytest.mark.parametrize("change", [choose_a_theme, set_up_the_newsletter, set_up_transcripts, add_a_collection])
+def test_settings_of_the_customer_are_not_overwritten(change, package, the_site, client):
+    client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
+    client.login(username="redaktion", password=PASSWORD)
+    change(client)
+    before = the_site()
+    with pytest.raises(PackageError) as error:
+        check_package(package, lambda *_: None, full_speed=True)
+    assert error.value.code == "not_new"
+    refused_as(package, "not_new")
+    assert the_site() == before
 
 
 @pytest.mark.django_db

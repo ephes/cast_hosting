@@ -27,10 +27,18 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from cast.models import Blog, NewsletterSettings, Podcast, TemplateBaseDirectory, get_template_base_dir_choices
+from cast.models import (
+    Blog,
+    NewsletterSettings,
+    Podcast,
+    TemplateBaseDirectory,
+    VoxhelmSettings,
+    get_template_base_dir_choices,
+)
 from cast.private_storage import get_private_media_storage
 from django.apps import apps
 from django.conf import settings
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AbstractUser
@@ -43,7 +51,15 @@ from django.db import DataError, IntegrityError, connection, transaction
 from django.db.models import Field, FileField, ForeignKey, Model
 from django.db.models.sql import InsertQuery
 from django.utils.crypto import get_random_string
-from wagtail.models import CollectionViewRestriction, Page, PageViewRestriction, Revision, Site
+from wagtail.models import (
+    Collection,
+    CollectionViewRestriction,
+    ModelLogEntry,
+    Page,
+    PageViewRestriction,
+    Revision,
+    Site,
+)
 
 from .feed_import import MIN_FREE_BYTES, DownloadedFile, SteadyWriter
 from .management.commands.setup_instance import follow_environment
@@ -74,7 +90,8 @@ BLOCK = 1024**2
 MAX_MANIFEST_BYTES = 64 * 1024**2
 MAX_LINE_BYTES = 64 * 1024**2
 
-# What migrate, setup_instance and a first look into the CMS leave. Everything else in PACKED has to be empty.
+# What migrate, setup_instance and a first look into the CMS leave, see _changed_settings() for what somebody may have
+# set there. Everything else in PACKED has to be empty.
 IN_A_NEW_SITE = {
     *("admin.logentry", "auth.group", "auth.group_permissions", "auth.user"),
     *("cast.blog", "cast.homepage", "cast.podcast", "cast.spamfilter", "cast.templatebasedirectory"),
@@ -168,8 +185,27 @@ def _check_new_site() -> None:
         used.append("more pages, versions or accounts")
     if not Podcast.objects.exists():
         used.append("a blog instead of the podcast")
+    used += sorted(_changed_settings())
     if used:
         raise PackageError("not_new", ", ".join(used))
+
+
+def _changed_settings() -> set[str]:
+    """What the import would replace although somebody has set it. A mere look makes rows with nothing but defaults."""
+    changed = {
+        model._meta.label_lower
+        for model in (NewsletterSettings, VoxhelmSettings)
+        for row in model.objects.all()
+        for field in model._meta.local_concrete_fields
+        if not (field.primary_key or field.is_relation) and getattr(row, field.attname) != field.get_default()
+    }
+    # The theme has no default, it comes from the setup. But the CMS and Django's admin note what somebody saves there.
+    for log in (ModelLogEntry, LogEntry):
+        saved = log.objects.values_list("content_type__app_label", "content_type__model").distinct()
+        changed |= {f"{app}.{model}" for app, model in saved} & (IN_A_NEW_SITE - {"auth.user"})  # the account stays
+    if Collection.objects.count() > 1:
+        changed.add("wagtailcore.collection")
+    return changed
 
 
 # FILES

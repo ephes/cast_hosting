@@ -134,8 +134,8 @@ TEXTS = {
         "Die neue Seite ist noch nicht fertig eingerichtet. Bitte versuche es später noch einmal.",
     ),
     "not_new": (
-        "This site already has content of its own. A package can only go into a new, empty site.",
-        "Diese Seite hat schon eigene Inhalte. Ein Paket passt nur in eine neue, leere Seite.",
+        "This site already has content or settings of its own. A package can only go into a new, empty site.",
+        "Diese Seite hat schon eigene Inhalte oder Einstellungen. Ein Paket passt nur in eine neue, leere Seite.",
     ),
     "no_package": (
         "This file is no package of a podcast site, or it is incomplete. Please upload it again.",

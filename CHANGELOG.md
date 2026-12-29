@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `import_site`, also with `--check`, refuses a site whose theme, newsletter, transcripts or collections somebody has
+  already set up (`not_new`). It took such a site for new and replaced the settings. Rows with defaults that a look at the CMS leaves
+  behind do no harm.
 - Transcripts at the click of a button, made by a Voxhelm of the host. The click only queues the order; the new command
   `run_transcripts`, which the server calls every minute for sites with something to do, uploads the audio and takes over
   the result. No worker process, nothing is lost by a restart. One job per site at a time, five transcripts and
