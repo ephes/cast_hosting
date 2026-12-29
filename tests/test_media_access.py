@@ -5,18 +5,33 @@ import re
 from datetime import timedelta
 
 import pytest
-from cast.models import Audio, Contributor, Episode, HomePage, ItunesArtWork, Podcast, Post, Transcript, Video
+from cast.models import (
+    Audio,
+    Contributor,
+    Episode,
+    HomePage,
+    ItunesArtWork,
+    Podcast,
+    Post,
+    Transcript,
+    Video,
+    VideoRendition,
+)
+from django.apps import apps
 from django.conf import settings as site_settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
+from django.db.models import FileField
 from django.test import Client
 from django.utils import timezone
 from PIL import Image as PillowImage
 from wagtail.images import get_image_model
-from wagtail.models import GroupPagePermission, PageViewRestriction
+from wagtail.models import GroupPagePermission, PageViewRestriction, UploadedFile
+
+from hosting.media_access import FILES, FOR_NOBODY, PUBLIC
 
 HOST = {"HTTP_HOST": "podcast.example.com", "HTTP_X_FORWARDED_PROTO": "https"}
 PRIVATE = "private, no-store"
@@ -236,14 +251,34 @@ def test_videos_follow_their_page(podcast, guest, owner):
     video.original.save("film.mp4", ContentFile(b"video"), save=False)
     video.poster.save("film.png", ContentFile(b"poster"), save=False)
     video.save()
+    converted = VideoRendition(video=video, source_name=video.original.name)
+    converted.file.save("web.mp4", ContentFile(b"converted"))
     post = Post(title="Film", slug="film", live=False, body=[("overview", [("video", video)])])
     podcast.add_child(instance=post)
     post.save_revision()
-    addresses = [video.original.url, video.poster.url]
-    assert [guest.get(address).status_code for address in addresses] == [404, 404]
-    assert [owner.get(address)["Cache-Control"] for address in addresses] == [PRIVATE, PRIVATE]
+    addresses = [video.original.url, video.poster.url, converted.file.url]
+    assert [guest.get(address).status_code for address in addresses] == [404, 404, 404]
+    assert [owner.get(address)["Cache-Control"] for address in addresses] == [PRIVATE, PRIVATE, PRIVATE]
     publish(post)
-    assert [guest.get(address).status_code for address in addresses] == [200, 200]
+    assert [guest.get(address).status_code for address in addresses] == [200, 200, 200]
+
+    PageViewRestriction.objects.create(page=post, restriction_type=PageViewRestriction.LOGIN)
+    assert [guest.get(address).status_code for address in addresses] == [404, 404, 404]
+
+
+def test_an_unfinished_upload_is_for_nobody(guest, owner):
+    upload = UploadedFile.objects.create(file=ContentFile(b"picture", "strand.jpg"))
+    assert [client.get(upload.file.url).status_code for client in (guest, owner)] == [404, 404]
+
+
+def test_every_model_with_files_has_a_place():
+    """A new file field of an update: decide in hosting/media_access.py who may load it."""
+    known = {f"{model._meta.label_lower}.{name}" for model, names, _shown in FILES for name in names}
+    for model in apps.get_models(include_auto_created=True):
+        for field in model._meta.local_fields:
+            if isinstance(field, FileField) and field.storage is default_storage:
+                label = model._meta.label_lower
+                assert label in PUBLIC | FOR_NOBODY or f"{label}.{field.name}" in known, f"{label}.{field.name}"
 
 
 @pytest.mark.parametrize("use", ["cover", "text", "image", "gallery", "revision"])

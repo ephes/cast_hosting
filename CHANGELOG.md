@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
+  take several photos at once. django-cast of 2026-12-29, night: needs `migrate` (`cast.0111`) and `collectstatic`. Before
+  going back to an earlier version run `migrate cast 0110`. Nothing of what the page remembers about uploads is in the package of
+  `export_site`.
+- Converted videos follow the pages with the video, like the uploaded files; without this those of drafts and of pages behind a
+  login would be public. The sites still convert none. A picture whose upload in the CMS is not finished has no address any more. A
+  test finds new kinds of files after an update of django-cast or Wagtail.
 - Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
   was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the
   rights of its account at most, and never publishes, plans or deletes or changes what is online or planned. Audio,

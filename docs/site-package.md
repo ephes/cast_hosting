@@ -103,6 +103,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
 | converted videos | the sites convert none; the uploaded files are there |
+| what the page "Post photos" remembers for a week so that a repeated upload stores nothing twice | not needed |
 | sizes of images made for the pages, cached embeds | the import makes the sizes for all posts at its end, the rest is made when it is needed |
 | search index, index of references | built again by the import |
 | environment of the site: secret key, mail server, storage | belongs to the server |

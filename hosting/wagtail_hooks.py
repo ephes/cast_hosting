@@ -136,8 +136,8 @@ def publish_first(menu_items: list[ActionMenuItem], request: HttpRequest, contex
     menu_items.sort(key=lambda item: item.name != "action-publish")
 
 
-# What an episode needs, by the names of the menu items, which stay the same in every language.
-MAIN_MENU = {"explorer", "audio", "images", "settings"}
+# What an episode or a post needs, by the names of the menu items, which stay the same in every language.
+MAIN_MENU = {"explorer", "photos", "audio", "images", "settings"}
 
 
 @hooks.register("construct_main_menu", order=1000)  # after everything that adds or removes an item

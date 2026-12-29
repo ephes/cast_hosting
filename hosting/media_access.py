@@ -6,6 +6,7 @@ but the editors before that. The rules for a page are those of django-cast (``ca
 - A file is found by the path that the database stores for it, never by the look of its address.
 - Audio, video, transcripts and images that no page shows may belong to a draft: Wagtail keeps what somebody
   added to a page after the first save in a revision only. They are for those who see them in the CMS anyway.
+- What somebody is just uploading in the CMS is for nobody: the CMS reads it from the disk.
 - A file that the database knows as none of these (cover for the apps, picture of an account) is public.
 """
 
@@ -14,14 +15,14 @@ from typing import Any
 
 from cast.audio_access import page_grants_audio_access, page_is_unrestricted_public, request_may_view_page
 from cast.media_permissions import audio_permission_policy, get_image_permission_policy, video_permission_policy
-from cast.models import Audio, Episode, Post, Transcript, Video
+from cast.models import Audio, Episode, Post, Transcript, Video, VideoRendition
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import IntegerField, Model, Q, QuerySet
 from django.db.models.functions import Cast
 from django.http import Http404, HttpRequest
 from wagtail.images import get_image_model
-from wagtail.models import Page, ReferenceIndex
+from wagtail.models import Page, ReferenceIndex, UploadedFile
 
 Image = get_image_model()
 Media = Audio | Video | Image
@@ -33,13 +34,19 @@ FILES: tuple[tuple[type[Model], tuple[str, ...], str], ...] = (
     (Image, ("file",), ""),
     (Transcript, ("podlove", "vtt", "dote"), "audio"),
     (Video, ("original", "poster"), ""),
+    (VideoRendition, ("file",), "video"),
 )
+# The other models with files below the same address; tests/test_media_access.py finds one that is new.
+PUBLIC = {"cast.itunesartwork", "wagtailusers.userprofile"}
+FOR_NOBODY = {"wagtailcore.uploadedfile", "wagtaildocs.document"}  # documents have a view of their own
 
 
 def is_for_everybody(request: HttpRequest, name: str) -> bool:
     """Whether everybody may load this file or only this visitor. Http404 if not even they."""
     media = media_with(name)
     if not media:
+        if UploadedFile.objects.filter(file=name).exists():
+            raise Http404("an upload that is not finished")
         return True
     pages = pages_with(media)
     if pages is None:

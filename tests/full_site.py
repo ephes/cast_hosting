@@ -3,6 +3,7 @@
 import io
 import json
 from datetime import UTC, datetime, time, timedelta
+from uuid import uuid4
 
 from cast.comments.models import CommentAuthorMeta
 from cast.models import (
@@ -27,7 +28,9 @@ from cast.models import (
     Transcript,
     TranscriptGlossaryTerm,
     TranscriptSpeakerMapping,
+    UploadReceipt,
     Video,
+    VideoRendition,
     VoxhelmSettings,
 )
 from cast.models.contributors import ContributorVoiceReference
@@ -64,7 +67,7 @@ from wagtail.users.models import UserProfile
 
 from hosting.models import FooterPage
 
-SECRETS = ["secret-page", "secret-files", "secret-key", "secret-login", "secret-token"]
+SECRETS = ["secret-page", "secret-files", "secret-key", "secret-login", "secret-token", "secret-video"]
 SILENCE = (b"\xff\xfb\x90\x00" + bytes(413)) * 40
 
 
@@ -108,6 +111,9 @@ def fill() -> None:
     document = get_document_model().objects.create(title="Notizen", file=ContentFile(b"notes", "notes.txt"))
     video = Video(user=owner, title="Film", original=ContentFile(b"video", "film.mp4"))
     video.save(poster=False)
+    # stays behind, with its file
+    VideoRendition.objects.create(video=video, file=ContentFile(b"secret-video", "secret-video.mp4"))
+    UploadReceipt.objects.create(user=owner, key=uuid4(), image=red)
 
     audios = []
     for number in (1, 2):

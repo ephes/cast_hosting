@@ -65,6 +65,8 @@ LEFT_OUT = {
     "cast.transcriptgeneration",
     # converted videos: the uploaded files are in the package, and the sites convert none
     "cast.videorendition",
+    # what the page for posting photos has already got, for a week
+    "cast.uploadreceipt",
     "django_tasks_database.dbtaskresult",
     "hosting.transcriptjob",
     # Unused since django-cast's migration 0106, which copied them to cast.post_gallery_images

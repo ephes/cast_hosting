@@ -53,6 +53,10 @@ is empty.
 The theme is under **Settings → Template base directory**. To look at another one first, add `?theme=svelte`
 to the address of the podcast. With Vue, React and Svelte the links of the page keep it.
 
+## Post photos
+
+**Post photos** in the menu makes a post of many photos at once, also on a phone: choose the photos, write a few words, publish.
+
 ## Let a program write drafts
 
 A program that prepares episodes can put them on the site with audio, chapters, transcript and texts. Under **Settings →
