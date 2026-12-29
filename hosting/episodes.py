@@ -75,6 +75,20 @@ def show_categories() -> None:
                 return
 
 
+def ask_for_a_file() -> None:
+    """An audio without a file can be published too, and then nobody can hear the episode and no feed has it."""
+    check_the_rest = AudioForm.clean
+
+    def clean(form: AudioForm) -> dict[str, Any]:
+        cleaned_data = check_the_rest(form)
+        # A file that was refused has its own error.
+        if not any(form.cleaned_data.get(name) or name in form.errors for name in Audio.audio_formats):
+            form.add_error("mp3", _("Choose the file with your audio."))
+        return cleaned_data
+
+    AudioForm.clean = clean
+
+
 def simplify_editing() -> None:
     Podcast.base_form_class = GuidedPodcastForm  # uploads the cover, categories from a list
     show_categories()
@@ -83,4 +97,5 @@ def simplify_editing() -> None:
     register_form_field_override(ForeignKey, to=Audio, override={"widget": AdminAudioChooser})
     AudioForm.field_order = ["title", "mp3", "m4a", "oga", "opus"]  # what an upload needs comes first
     AudioForm.base_fields["mp3"].help_text = _("One file is enough. Every app and browser plays MP3.")
+    ask_for_a_file()
     init_new_page.connect(fill_new_episode)

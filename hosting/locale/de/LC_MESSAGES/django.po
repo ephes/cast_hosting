@@ -27,6 +27,12 @@ msgstr "Mehr"
 msgid "One file is enough. Every app and browser plays MP3."
 msgstr "Eine Datei genügt. MP3 spielen alle Apps und Browser ab."
 
+msgid "Choose the file with your audio."
+msgstr "Wähle die Datei mit deinem Audio aus."
+
+msgid "This link has expired or was already used. Please open the editor again."
+msgstr "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Redaktion noch einmal."
+
 msgid "Create episode"
 msgstr "Folge anlegen"
 

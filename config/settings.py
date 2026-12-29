@@ -231,6 +231,8 @@ elif MEDIA_STORAGE != "local":
 # ----------------------------------------------------------------------------
 # Without EMAIL_URL no mail is sent.
 globals().update(env.email_url("EMAIL_URL", default="dummymail://"))
+# Then the login page must not offer a link by mail that never comes.
+WAGTAIL_PASSWORD_RESET_ENABLED = bool(env("EMAIL_URL", default=""))
 DEFAULT_FROM_EMAIL = SERVER_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", default=f"noreply@{_site.hostname}")
 
 # LOGGING

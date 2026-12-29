@@ -29,7 +29,7 @@ its virtual environment and static files.
 | `S3_PREFIX` | empty | Folder of the instance in a shared bucket. |
 | `S3_ENDPOINT_URL`, `S3_REGION_NAME` | empty | For services other than AWS. |
 | `S3_CUSTOM_DOMAIN` | address of the bucket | Public host of the files, for example a CDN. |
-| `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, password resets and newsletters send nothing. |
+| `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, the login page offers no new password by mail, and newsletters send nothing. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `noreply@<host>` | Sender of the mails. |
 | `PDCST_LOGIN_PUBLIC_KEY` | empty | Public key of the management site that may sign the editor in, see [Login without a password](#login-without-a-password). |
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |

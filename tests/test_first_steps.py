@@ -1,10 +1,14 @@
 """The CMS leads a customer who has never seen it to the first episode."""
 
 import json
+import shutil
+import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from cast.models import Audio, Episode, Podcast
+from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from wagtail.admin.menu import admin_menu
 
@@ -40,6 +44,64 @@ def test_a_click_on_publish_waits_for_the_autosave(editor):
     assert 'src="/static/hosting/autosave.js"' in page
     # What the script holds on to.
     assert "data-edit-form" in page and "w-autosave:success" in page
+    draftail = Path(finders.find("wagtailadmin/js/draftail.js")).read_text()
+    assert "Draftail-Editor" in draftail and "stateSaveInterval:250" in draftail
+
+
+# A page with a form and as much of the browser as autosave.js needs. It prints what was submitted and when.
+BROWSER = """
+const log = [], start = Date.now(), at = () => (Date.now() - start < 200 ? "at once" : "later");
+const form = {
+  matches: () => true,
+  querySelector: (selector) => (process.argv[2] === "text" && selector === ".Draftail-Editor" ? {} : null),
+  requestSubmit(button) { submit(button); },
+};
+const document = globalThis.document = new EventTarget();
+const send = (type, more = {}) => {
+  const event = Object.assign(new Event(type, { cancelable: true }), more);
+  document.dispatchEvent(event);
+  return event;
+};
+function submit(submitter) {
+  const event = new Event("submit", { cancelable: true });
+  Object.defineProperty(event, "target", { value: form });
+  event.submitter = submitter;
+  document.dispatchEvent(event);
+  if (!event.defaultPrevented) log.push(`${submitter.name} ${at()}${submitter.disabled ? " disabled" : ""}`);
+}
+const publish = { name: "publish" }, draft = { name: "draft" };
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+@pytest.mark.parametrize(
+    ("page", "actions", "submitted"),
+    [
+        # The text editor still holds what was typed last.
+        ("text", "submit(draft);", ["draft later"]),
+        ("text", "submit(publish); submit(publish);", ["publish later"]),
+        ("text", "submit(draft); setTimeout(() => submit(draft), 400);", ["draft later", "draft later"]),
+        # Wagtail disables the button, and it stays so while the server works.
+        (
+            "text",
+            "submit(publish); publish.disabled = true; setTimeout(() => log.push(publish.disabled), 500);",
+            ["publish later", True],
+        ),
+        # Its text starts an autosave while the click waits.
+        ("text", "submit(publish); send('w-autosave:save'); send('w-autosave:success');", ["publish later"]),
+        ("text", "send('w-autosave:save'); submit(publish);", []),
+        ("text", "send('w-autosave:save'); submit(publish); setTimeout(() => send('w-autosave:error'), 400);",
+         ["publish later"]),
+        ("no text", "submit(draft);", ["draft at once"]),
+        ("no text", "send('w-autosave:save'); submit(draft); send('w-autosave:success');", ["draft at once"]),
+    ],
+)  # fmt: skip
+def test_saving_waits_for_the_text_and_the_autosave(tmp_path, page, actions, submitted):
+    script = Path(finders.find("hosting/autosave.js")).read_text()
+    test = tmp_path / "test.cjs"
+    test.write_text(f"{BROWSER}\n{script}\n{actions}\nsetTimeout(() => console.log(JSON.stringify(log)), 900);")
+    done = subprocess.run(["node", test, page], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(done.stdout) == submitted
 
 
 def test_new_episode_starts_with_a_text_and_one_choice_of_the_audio(editor):
@@ -64,6 +126,29 @@ def test_publish_is_the_visible_button(editor):
 def test_upload_asks_for_the_file_after_the_title(editor):
     form = editor.get("/cms/audio/audio/add/").context["form"]
     assert list(form.fields)[:2] == ["title", "mp3"]
+
+
+def test_an_audio_needs_a_file(editor, silence):
+    """Without one the episode would go online, but nobody could hear it and no feed would have it."""
+
+    def upload(**files):
+        address, prefix = "/cms/audio/audio/chooser/upload/", "media-chooser-upload-"
+        data = {"title": "Ton", **files}
+        return editor.post(address, {prefix + name: value for name, value in data.items()}).json()
+
+    answer = upload()
+    assert answer["step"] == "chooser" and "Wähle die Datei mit deinem Audio aus." in answer["html"]
+    # A file that is refused has only its own error.
+    refused = upload(mp3=ContentFile(b"text", "ton.mp3"))
+    assert refused["step"] == "chooser" and "Wähle die Datei" not in refused["html"]
+    assert not Audio.objects.exists()
+    assert upload(mp3=ContentFile(silence, "ton.mp3"))["step"] == "audio_chosen"
+
+    # The file that is there is enough to change the title.
+    audio = Audio.objects.get()
+    assert editor.post(f"/cms/audio/audio/edit/{audio.pk}/", {"title": "Neuer Titel"}).status_code == 302
+    audio.refresh_from_db()
+    assert audio.title == "Neuer Titel" and audio.mp3
 
 
 def body(*blocks):

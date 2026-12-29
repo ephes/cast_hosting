@@ -58,7 +58,7 @@ print(json.dumps({
     "feed": answers["/show/feed/podcast/mp3/rss.xml"].content.decode(),
     "login": answers["/cms/login/"].content.decode(),
     "sender": EmailMessage().from_email,
-    "mail": [settings.EMAIL_HOST, settings.EMAIL_HOST_PASSWORD, settings.EMAIL_USE_TLS],
+    "mail": [settings.EMAIL_HOST, settings.EMAIL_HOST_PASSWORD, settings.WAGTAIL_PASSWORD_RESET_ENABLED],
     "s3": getattr(default_storage, "access_key", None),
     "holders": sorted(holders),
     # One of the registers in hosting.threads, which no page of the warm-up needs.

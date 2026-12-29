@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -32,7 +33,9 @@ def pdcst_login(request: HttpRequest) -> HttpResponse:
     # The oldest superuser is the account that setup_instance created.
     editor = get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("pk").first()
     if editor is None or not _redeem(request.GET.get("token", "")):
-        return HttpResponseForbidden("This link has expired or was already used. Please open the editor again.")
+        return HttpResponseForbidden(
+            gettext("This link has expired or was already used. Please open the editor again.")
+        )
     login(request, editor, backend="django.contrib.auth.backends.ModelBackend")
     return HttpResponseRedirect(reverse("wagtailadmin_home"))
 

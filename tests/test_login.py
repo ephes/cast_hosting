@@ -55,6 +55,21 @@ def test_a_link_signs_the_editor_in_once(follow, client):
     assert follow(token(jti="zwei")) == (302, "redaktion")
 
 
+def test_an_old_link_is_explained_in_the_language_of_the_site(follow, client):
+    follow("")
+    answer = client.get("/pdcst-login/", HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
+    assert answer.status_code == 403 and "Dieser Link ist abgelaufen" in answer.text
+
+
+@pytest.mark.parametrize("mail", [True, False])
+def test_a_new_password_by_mail_is_offered_only_if_mail_is_sent(setup_instance, client, settings, mail):
+    setup_instance()
+    client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
+    assert settings.WAGTAIL_PASSWORD_RESET_ENABLED is False  # the tests have no EMAIL_URL
+    settings.WAGTAIL_PASSWORD_RESET_ENABLED = mail
+    assert ("/cms/password_reset/" in client.get("/cms/login/").text) is mail
+
+
 @pytest.mark.parametrize(
     "text",
     [

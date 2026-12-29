@@ -45,7 +45,7 @@ The name next to the date is the **Author** of the podcast page, or its title wh
 is empty.
 
 The theme is under **Settings → Template base directory**. To look at another one first, add `?theme=svelte`
-to the address of the podcast; the links of the page keep it.
+to the address of the podcast. With Vue, React and Svelte the links of the page keep it.
 
 ## Move a podcast here
 

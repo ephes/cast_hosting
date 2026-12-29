@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Nothing typed last is lost any more when somebody saves an episode right after the last key, for example with
+  Ctrl+S or Cmd+S. Wagtail's text editor gives the text to the form a quarter of a second later; now saving waits for
+  that (`hosting/static/hosting/autosave.js`).
+- An audio needs a file. A click on "Upload" without one was accepted, and the episode went online without sound
+  and without a place in the feed.
+- The login page offers "Forgotten password?" only when the site can send mail (`EMAIL_URL`). Without it the page said
+  that a link was on its way, but none ever came.
+- The answer to a login link that has expired or was used before is in the language of the site.
 - A request for a part of a media file with a senselessly long number gets the whole file instead of an error, and
   parts of files can also be sent by servers that do without `sendfile`.
 - Two more themes to choose from: Svelte (`svelte`) and Web Components (`webcomponents`). Bootstrap 5, Vue and React
