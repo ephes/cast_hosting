@@ -8,7 +8,8 @@
   be removed one by one, with effect at once. A personal link lets somebody in without knocking, once and within a week; a newer one
   ends it, also when both are used at the same moment. Off at first; a
   public site works as before. Needs `migrate` (`hosting.0003`) and `collectstatic`. A private site stays private in a package of
-  `export_site`; its guests, their devices and links are not in it. Older versions refuse packages of this one. Not with
+  `export_site`; its guests, their devices and links are not in it. `import_site`, also with `--check`,
+  refuses a site that already has some (`not_new`), because it would remove them. Older versions refuse packages of this one. Not with
   `MEDIA_STORAGE=s3`. **An earlier version shows a private site to everybody**: take it offline before going back. See "A private site" in `docs/deployment.md`.
 - **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
   take several photos at once. django-cast of 2026-12-29, night: needs `migrate` (`cast.0111`) and `collectstatic`. Before

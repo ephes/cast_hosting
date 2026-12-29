@@ -34,12 +34,13 @@ from django.core.files.storage import Storage, default_storage
 from django.core.management import CommandError, call_command
 from django.db import migrations
 from django.db.models import CASCADE, CharField, ForeignKey
+from django.utils import timezone
 from wagtail.models import Collection, ModelLogEntry, Page, PageViewRestriction, Site
 from wagtail.users.models import UserProfile
 
 import hosting
 from hosting import package_format, site_export, site_import
-from hosting.models import Device, Guest, SiteAccess
+from hosting.models import MONTH, Device, Guest, GuestLink, SiteAccess
 from hosting.package_format import LEFT_OUT, OF_THE_SERVER, PACKED, TEXTS, PackageError, packed_models
 from hosting.site_export import export_site
 from hosting.site_import import check_package, import_site
@@ -948,6 +949,44 @@ def test_a_site_that_is_closed_before_the_import_does_not_open(package, the_site
     SiteAccess.switch(private=True)
     put(package)
     assert SiteAccess.current().private and len(SiteAccess.current().knock_key) == 32
+
+
+def let_grandma_in() -> None:
+    Device.objects.create(guest=Guest.objects.create(name="Oma"), name="Oma", key_hash="x")
+
+
+def make_a_personal_link() -> None:
+    GuestLink.objects.create(guest=Guest.objects.create(name="Oma"), key_hash="x")
+
+
+def knock() -> None:
+    Device.objects.create(name="Oma", key_hash="x")
+
+
+@pytest.mark.parametrize("change", [let_grandma_in, make_a_personal_link, knock])
+def test_people_who_are_already_let_in_are_not_lost(change, package, the_site):
+    """They are in no package, so the import would remove them and say nothing."""
+    SiteAccess.switch(private=True)
+    change()
+
+    def people() -> list[object]:
+        return [list(model.objects.values()) for model in (Guest, Device, GuestLink)]
+
+    before = the_site(), people()
+    with pytest.raises(PackageError) as error:
+        check_package(package, lambda *_: None, full_speed=True)
+    assert error.value.code == "not_new"
+    refused_as(package, "not_new")
+    assert (the_site(), people()) == before
+
+
+def test_a_forgotten_knock_does_not_stop_an_import(package, the_site):
+    """The CMS no longer shows it, so nobody could remove it."""
+    SiteAccess.switch(private=True)
+    Device.objects.create(name="Oma", key_hash="x", seen_at=timezone.now() - MONTH)
+    check_package(package, lambda *_: None, full_speed=True)
+    put(package)
+    assert SiteAccess.current().private
 
 
 def test_no_private_site_with_its_files_in_a_bucket(private_package, the_site, settings):

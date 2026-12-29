@@ -71,7 +71,7 @@ from wagtail.models import (
 
 from .feed_import import MIN_FREE_BYTES, DownloadedFile, SteadyWriter
 from .management.commands.setup_instance import follow_environment
-from .models import FooterPage, SiteAccess, new_key
+from .models import Device, FooterPage, Guest, SiteAccess, new_key
 from .package_format import (
     FORMAT,
     FORMAT_VERSION,
@@ -223,6 +223,7 @@ def _check_new_site() -> None:
     if not Podcast.objects.exists():
         used.append("a blog instead of the podcast")
     used += sorted(_changed_settings())
+    used += _people_let_in()
     if used:
         raise PackageError("not_new", ", ".join(used))
 
@@ -243,6 +244,13 @@ def _changed_settings() -> set[str]:
     if Collection.objects.count() > 1:
         changed.add("wagtailcore.collection")
     return changed
+
+
+def _people_let_in() -> list[str]:
+    """They are in no package, so the import would remove them. Devices and links belong to a guest, except for those
+    who are knocking. The switch of a private site alone is no reason, the site stays private."""
+    found = {"hosting.guest": Guest.objects, "hosting.device": Device.objects.waiting()}
+    return [label for label, rows in found.items() if rows.exists()]
 
 
 # FILES
