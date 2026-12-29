@@ -13,7 +13,8 @@ from wagtail.models import Site
 
 from .media_access import is_for_everybody
 
-BYTE_RANGE = re.compile(r"bytes=(\d*)-(\d*)", re.ASCII)
+# At most the 20 digits of a 64 bit number: Python refuses to read very long ones. Whoever sends more gets all of it.
+BYTE_RANGE = re.compile(r"bytes=(\d{0,20})-(\d{0,20})", re.ASCII)
 
 
 @require_safe
@@ -80,13 +81,15 @@ def serve_file(request: HttpRequest, path: str) -> HttpResponseBase:
 
 
 class Part:
-    """The next ``length`` bytes of an open file, still a file for the server, which sends it by itself."""
+    """The next ``length`` bytes of an open file, still a file for the server, which sends it by itself.
+
+    Positions are those in the whole file, as they are for its descriptor.
+    """
 
     def __init__(self, file: BinaryIO, length: int) -> None:
-        self.file, self.left = file, length
-        self.fileno, self.close = file.fileno, file.close
+        self.file, self.end = file, file.tell() + length
+        self.fileno, self.close, self.seek, self.tell = file.fileno, file.close, file.seek, file.tell
 
     def read(self, size: int = -1) -> bytes:
-        data = self.file.read(self.left if size < 0 else min(size, self.left))
-        self.left -= len(data)
-        return data
+        left = max(self.end - self.tell(), 0)
+        return self.file.read(left if size < 0 else min(size, left))

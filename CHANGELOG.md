@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A request for a part of a media file with a senselessly long number gets the whole file instead of an error, and
+  parts of files can also be sent by servers that do without `sendfile`.
 - Two more themes to choose from: Svelte (`svelte`) and Web Components (`webcomponents`). Bootstrap 5, Vue and React
   now come from their `main` branches as well, in their new design. All five have German texts and show the name of
   the podcast's author. A site keeps its theme; one with Vue or React looks different after the update. No migration.
