@@ -162,7 +162,7 @@ dependencies = [
 [[package]]
 name = "cast-vue"
 version = "0.0.30"
-source = { git = "https://github.com/ephes/cast-vue?branch=main#d9fe31937d68d902a4b1c05f19d0261e328ac085" }
+source = { git = "https://github.com/ephes/cast-vue?branch=main#d2aab0466467df4660313cf90d79840aaa4daac0" }
 dependencies = [
     { name = "django-cast" },
     { name = "django-vite" },
