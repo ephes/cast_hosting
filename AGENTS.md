@@ -34,7 +34,10 @@
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need
   `ffprobe`.
-- django-cast comes from its `develop` branch; `uv.lock` pins the commit. Take a newer one
-  with `uv lock --upgrade-package django-cast`.
+- django-cast comes from its branch `pdcst-stand-1230`; `uv.lock` pins the commit. Take a newer one
+  with `uv lock --upgrade-package django-cast`. The branch has the version of 2026-12-29, evening, and corrections;
+  `pyproject.toml` names it twice. Go
+  back to `develop` only together with rules for converted videos and unfinished uploads in `hosting/media_access.py`:
+  develop has a page for posting photos, and its files need them.
 - Trunk-based: work goes to `main` in small commits. Update docs and the `Unreleased`
   section of `CHANGELOG.md` in the same change.

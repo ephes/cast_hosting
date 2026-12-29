@@ -7,6 +7,9 @@ resolution-markers = [
     "platform_python_implementation == 'PyPy'",
 ]
 
+[manifest]
+overrides = [{ name = "django-cast", git = "https://github.com/ephes/django-cast?branch=pdcst-stand-1230" }]
+
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -123,7 +126,7 @@ requires-dist = [
     { name = "cast-vue", git = "https://github.com/ephes/cast-vue?branch=main" },
     { name = "cast-webcomponents", git = "https://github.com/ephes/cast-webcomponents?branch=main" },
     { name = "cryptography" },
-    { name = "django-cast", git = "https://github.com/ephes/django-cast?branch=develop" },
+    { name = "django-cast", git = "https://github.com/ephes/django-cast?branch=pdcst-stand-1230" },
     { name = "django-environ" },
     { name = "django-shared-parent", editable = "packages/django-shared-parent" },
     { name = "django-storages", extras = ["s3"] },
@@ -467,7 +470,7 @@ wheels = [
 [[package]]
 name = "django-cast"
 version = "0.2.71"
-source = { git = "https://github.com/ephes/django-cast?branch=develop#f9c560b78c8272ed796b403d6ba432c1fdc6d14e" }
+source = { git = "https://github.com/ephes/django-cast?branch=pdcst-stand-1230#3888b877053291c1f4049edce23ecf18c5a8050d" }
 dependencies = [
     { name = "crispy-bootstrap4" },
     { name = "django" },

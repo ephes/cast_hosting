@@ -34,10 +34,12 @@ dev = [
 
 [tool.uv]
 package = false
+# The themes name django-cast's develop branch; this one counts. Has to be the branch below.
+override-dependencies = ["django-cast @ git+https://github.com/ephes/django-cast@pdcst-stand-1230"]
 
 [tool.uv.sources]
-# django-cast's development branch, as on the other sites; uv.lock pins the commit.
-django-cast = { git = "https://github.com/ephes/django-cast", branch = "develop" }
+# For now a branch with corrections alone, not develop: see AGENTS.md. uv.lock pins the commit.
+django-cast = { git = "https://github.com/ephes/django-cast", branch = "pdcst-stand-1230" }
 # The themes come from their main branches; uv.lock pins the commits.
 cast-bootstrap5 = { git = "https://github.com/ephes/cast-bootstrap5", branch = "main" }
 cast-react = { git = "https://github.com/ephes/cast-react", branch = "main" }

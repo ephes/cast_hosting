@@ -33,6 +33,7 @@ METHODS = ("get", "post", "put", "patch", "delete")
 @pytest.fixture(autouse=True)
 def podcast(setup_instance, settings, tmp_path):
     settings.DATA_DIR, settings.MEDIA_ROOT = tmp_path, tmp_path / "media"
+    settings.CAST_MEDIA_UPLOAD_LOCK_DIR = str(tmp_path / "upload-locks")  # as config/settings.py derives it
     setup_instance()
     return Podcast.objects.get()
 
@@ -260,9 +261,16 @@ def write_page(kind: str):
     return write
 
 
-def write_transcript(program, page):
-    file = SimpleUploadedFile("t.vtt", VTT)
-    return upload(program, "PUT", f"/api/editor/episodes/{page.pk}/transcript/", transcript=file, base_revision="")
+def source_of(program, audio: int) -> dict:
+    """What a program remembers of the recording from which it makes chapters and a transcript."""
+    answer = program.get(f"/api/editor/media/audios/{audio}/").json()
+    return {"audio": answer["id"], "base_files_revision": answer["files_revision"]}
+
+
+def write_transcript(program, page, source: dict | None = None):
+    data = {"transcript": SimpleUploadedFile("t.vtt", VTT), "base_revision": ""}
+    data |= source or source_of(program, page.podcast_audio_id)
+    return upload(program, "PUT", f"/api/editor/episodes/{page.pk}/transcript/", **data)
 
 
 def order_transcript(program, page):
@@ -323,6 +331,33 @@ def test_drafts_can_be_changed(program, podcast, way):
     write, expected = CHANGES[way]
     answer = write(program, make_episode(podcast))
     assert expected in (answer.status_code, answer.json().get("code")), answer.text
+
+
+def test_a_transcript_never_ends_up_at_another_recording(program, podcast):
+    page = make_episode(podcast)
+    source = source_of(program, page.podcast_audio_id)
+    assert write_transcript(program, page, source).status_code == 201
+    assert write_transcript(program, page, source).json()["changed"] is False  # after a lost answer
+    page.podcast_audio = make_audio("andere.mp3")
+    page.save_revision(clean=False)
+    answer = write_transcript(program, page, source)
+    assert (answer.status_code, answer.json()["code"]) == (409, "audio_changed")
+    assert Transcript.objects.get().audio_id == source["audio"]
+
+
+def test_nothing_made_from_a_replaced_file_is_taken(program, podcast):
+    page = make_episode(podcast)
+    source = source_of(program, page.podcast_audio_id)
+    audio = page.podcast_audio
+    audio.mp3 = ContentFile(b"another cut", "neu.mp3")
+    audio.save(duration=False)
+    chapters = {"chaptermarks": "00:00:00 Alt", "base_files_revision": source["base_files_revision"]}
+    answers = [
+        write_transcript(program, page, source),
+        send(program, "patch", f"/api/editor/media/audios/{audio.pk}/", chapters),
+    ]
+    assert [(answer.status_code, answer.json()["code"]) for answer in answers] == [(409, "audio_changed")] * 2
+    assert not Transcript.objects.exists() and not audio.chaptermarks.exists()
 
 
 @pytest.mark.parametrize("state", ["published", "scheduled"])

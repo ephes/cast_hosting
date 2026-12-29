@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Programs have to say which recording a transcript belongs to**: `audio` and `base_files_revision`, the `id` and the new
+  `files_revision` of the audio from the answers of the API. If the episode has another recording by then, the answer is `409`
+  `audio_changed`. Before, a request that was sent twice, or one that arrived while somebody chose another audio, put the transcript
+  at the wrong recording. Chapters can be sent with `base_files_revision` too. See `docs/programs.md`. No migration.
+- django-cast comes from the branch `pdcst-stand-1230`: the version of 2026-12-29, evening, with these corrections alone.
 - Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
   was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the
   rights of its account at most, and never publishes, plans or deletes or changes what is online or planned. Audio,
