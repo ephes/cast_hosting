@@ -3,7 +3,7 @@ from argparse import ArgumentParser
 from typing import Any
 from urllib.parse import urlsplit
 
-from cast.models import HomePage, Podcast, TemplateBaseDirectory, get_template_base_dir_choices
+from cast.models import Blog, HomePage, Podcast, TemplateBaseDirectory, get_template_base_dir_choices
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
@@ -63,12 +63,15 @@ class Command(BaseCommand):
         try:
             with transaction.atomic():
                 editor = self.ensure_editor(options["username"], options["email"], password)
-                podcast = self.ensure_podcast(options["title"], options["theme"], editor)
+                show = self.ensure_podcast(options["title"], options["theme"], editor)
                 follow_environment()
         except ValidationError as error:
             raise CommandError(" ".join(error.messages)) from error
 
-        feed = reverse("cast:podcast_feed_rss", kwargs={"slug": podcast.slug, "audio_format": "mp3"})
+        if isinstance(show, Podcast):
+            feed = reverse("cast:podcast_feed_rss", kwargs={"slug": show.slug, "audio_format": "mp3"})
+        else:
+            feed = reverse("cast:latest_entries_feed", kwargs={"slug": show.slug})
         self.stdout.write(f"Site: {settings.SITE_URL}/")
         self.stdout.write(f"Feed: {settings.SITE_URL}{feed}")
         self.stdout.write(f"CMS: {settings.SITE_URL}{reverse('wagtailadmin_home')}")
@@ -98,8 +101,9 @@ class Command(BaseCommand):
             self.stdout.write("The editor account has no password yet.")
         return editor
 
-    def ensure_podcast(self, title: str, theme: str, editor: AbstractUser | None) -> Podcast:
-        """Replace Wagtail's welcome page by a start page that leads to the podcast. A deleted podcast comes anew."""
+    def ensure_podcast(self, title: str, theme: str, editor: AbstractUser | None) -> Blog:
+        """Replace Wagtail's welcome page by a start page that leads to the podcast. A deleted podcast comes anew,
+        but a site that has only a blog, for example from a package, stays one."""
         podcast = Podcast.objects.first()
         if podcast is not None:
             if podcast.author is None and podcast.revisions.count() == 1:
@@ -110,6 +114,9 @@ class Command(BaseCommand):
                 podcast.save(update_fields=["author"])
             self.stdout.write(f"Podcast already there, not changed: {podcast.title}")
             return podcast
+        if (blog := Blog.objects.first()) is not None:
+            self.stdout.write(f"A site with a blog and no podcast, not changed: {blog.title}")
+            return blog
 
         site = Site.objects.get(is_default_site=True)
         welcome_page = site.root_page

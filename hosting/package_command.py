@@ -35,9 +35,9 @@ class PackageCommand(BaseCommand):
         # A stop from outside becomes an exception, so that everything is cleaned up.
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
         try:
-            notes = type(self).work(options["package"], self.progress, full_speed=options["full_speed"])
+            notes = self.work(options["package"], self.progress, full_speed=options["full_speed"])
         except PackageError as error:
-            self.fail(error.code)
+            self.fail(error.code, **error.values)
             raise CommandError(str(error)) from error
         except OSError as error:
             if error.errno not in {errno.ENOSPC, errno.EDQUOT}:
@@ -62,17 +62,16 @@ class PackageCommand(BaseCommand):
         else:
             self.stdout.write(f"{name}: {current}/{total}")
 
-    def fail(self, code: str) -> None:
+    def fail(self, code: str, **values: object) -> None:
         if self.as_json:
-            self.result("failed", code, [])
+            self.result("failed", code, [], **values)
 
-    def result(self, state: str, code: str, notes: list[dict[str, str]]) -> None:
-        texts = in_both_languages(code)
+    def result(self, state: str, code: str, notes: list[dict[str, str]], **values: object) -> None:
+        texts = in_both_languages(code, **values)
         message = texts["de" if settings.LANGUAGE_CODE.startswith("de") else "en"]
         if self.as_json:
-            self.line(
-                {"name": "result", "state": state, "message": message, "code": code, "texts": texts, "notes": notes}
-            )
+            step = {"name": "result", "state": state, "message": message, "current": None, "total": None}
+            self.line(step | {"code": code, "texts": texts, "notes": notes})
         else:
             self.stdout.write("\n".join([texts["en"], *(note["en"] for note in notes)]))
 

@@ -360,7 +360,7 @@ def test_an_unreachable_feed(run, internet):
 
 
 def test_without_a_podcast_page(db, internet):
-    with pytest.raises(CommandError, match="run setup_instance first"):
+    with pytest.raises(CommandError, match="no podcast on this site"):
         call_command("import_feed", OLD_FEED, stdout=io.StringIO())
 
 

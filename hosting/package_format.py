@@ -151,13 +151,24 @@ TEXTS = {
         "Das Paket stammt aus einer älteren Version, die sich nicht direkt übernehmen lässt. Bitte aktualisiere die "
         "alte Seite und mache einen neuen Export, oder schreib uns.",
     ),
+    "theme": (
+        "The package uses the theme “{theme}”, which this site does not have. Please choose another one on the old "
+        "site and make a new export, or write to us.",
+        "Das Paket nutzt das Theme „{theme}“, das es auf dieser Seite nicht gibt. Bitte wähle auf der alten Seite ein "
+        "anderes und mache einen neuen Export, oder schreib uns.",
+    ),
     # results
     "exported": ("The package is ready.", "Das Paket ist fertig."),
     "imported": ("The site is here.", "Die Seite ist da."),
+    "checked": ("The package fits this site.", "Das Paket passt zu dieser Seite."),
     # what somebody should know about the result
     "missing_files": (
         "Missing files: {count}. The old site had lost them already.",
         "Fehlende Dateien: {count}. Sie waren schon auf der alten Seite verloren.",
+    ),
+    "other_apps": (
+        "Not in the package is what these extensions of the site store: {apps}.",
+        "Nicht im Paket ist, was diese Erweiterungen der Seite speichern: {apps}.",
     ),
     "language": (
         "The language of the old site was {old}, here it is {new}.",
@@ -186,11 +197,12 @@ Progress = Callable[[str, int, int], None]
 
 
 class PackageError(Exception):
-    """Stops an export or import. The code is a key of TEXTS, the rest is for the log."""
+    """Stops an export or import. The code is a key of TEXTS with these values, the detail is for the log."""
 
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{TEXTS[code][0]} [{code}{': ' * bool(detail)}{detail}]")
+    def __init__(self, code: str, detail: str = "", **values: object) -> None:
+        super().__init__(f"{TEXTS[code][0].format(**values)} [{code}{': ' * bool(detail)}{detail}]")
         self.code = code
+        self.values = values
 
 
 def in_both_languages(code: str, **values: object) -> dict[str, str]:
@@ -199,6 +211,20 @@ def in_both_languages(code: str, **values: object) -> dict[str, str]:
 
 def packed_models() -> list[type[Model]]:
     return [apps.get_model(label) for label in PACKED]
+
+
+def other_apps() -> list[str]:
+    """The names of apps that only this project has and whose rows stay behind."""
+    known, tables = {*PACKED, *LEFT_OUT, *OF_THE_SERVER}, set(connection.introspection.table_names())
+    found = {
+        str(model._meta.app_config.verbose_name)
+        for model in apps.get_models(include_auto_created=True)
+        if not model._meta.proxy
+        and model._meta.label_lower not in known
+        and model._meta.db_table in tables
+        and model._base_manager.exists()
+    }
+    return sorted(found)
 
 
 def packed_fields(model: type[Model]) -> list[Field]:
@@ -394,6 +420,13 @@ class Additions:
 
 # BESIDE A RUNNING SITE
 # ----------------------------------------------------------------------------
+def work_directory(name: str) -> Path:
+    """For unfinished files, on the same disk as the media. Backups of the site leave ``tmp`` out."""
+    place = Path(settings.DATA_DIR, "tmp")
+    place.mkdir(mode=0o700, exist_ok=True)
+    return place / name
+
+
 @contextmanager
 def one_at_a_time(lock_name: str) -> Iterator[None]:
     with Path(settings.DATA_DIR, lock_name).open("w") as lock:

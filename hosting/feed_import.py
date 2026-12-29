@@ -93,7 +93,7 @@ def import_feed(url: str, report: Report, *, limit: int | None = None, dry_run: 
         report("episodes", "ok", _summary(len(wanted), there, left_out, "would be imported"), None, None)
         return
     if podcast is None:
-        raise ImportFailed("There is no podcast on this site yet; run setup_instance first.")
+        raise ImportFailed("There is no podcast on this site.")
 
     editor = get_user_model().objects.filter(is_superuser=True).order_by("pk").first()
     cover_problem = _take_over_podcast(feed, podcast.pk, editor, report)

@@ -1,8 +1,8 @@
 # The site package
 
-One file with a whole podcast site, for moving it to another server, to or from a desktop app, or
-into the customer's own archive. It holds everything that makes the podcast, does not depend on
-the database, and can be opened with any ZIP program.
+One file with a whole site, for moving it to another server, to or from a desktop app, or
+into the customer's own archive. The site can have a podcast, a blog or both, also several of them. The file holds
+everything that makes the site, does not depend on the database, and can be opened with any ZIP program.
 
 A package goes only into a **new** site, as `setup_instance` leaves it. It is no way to keep two sites
 the same.
@@ -49,9 +49,10 @@ directories are not allowed. Paths use `/` and UTF-8.
 - `missing` names files that the database of the old site knows and its storage no longer had.
 - `last_keys` has the highest primary key that was ever given, for models whose newest rows are deleted. New
   rows go on after it. Otherwise a new page could get the comments and the history of a deleted one.
-- `site` is what a new site for this package should be created with.
-- `migrations` has the state of the database schema. It decides whether a site can read the package,
-  see [Older and newer packages](#older-and-newer-packages). The versions in `software` are for people.
+- `site` is what a new site for this package should be created with. `title` is that of the podcast, or of the blog
+  if there is no podcast.
+- `migrations` has the state of the database schema, only for the apps with a model in the package
+  ([What is in it](#what-is-in-it)). Other apps of a site are not named. It decides whether a site can read the package, see [Older and newer packages](#older-and-newer-packages). The versions in `software` are for people.
 - Readers ignore other keys.
 
 ### Rows
@@ -60,7 +61,7 @@ Each line is one JSON object: the fields of one row by their Django names, sorte
 There is a file for every model in the package, also when it is empty. A page is spread over the files of its
 classes as in the database: an episode has a line in `wagtailcore.page`, `cast.post` and `cast.episode`.
 
-**All primary keys stay the same.** A podcast is full of them: in formatted text, in the blocks of a
+**All primary keys stay the same.** A site is full of them: in formatted text, in the blocks of a
 page, in drafts and in each earlier version. Since the target is empty, nothing has to be rewritten.
 
 | Kind of field | In JSON |
@@ -102,6 +103,10 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | sizes of images made for the pages, cached embeds | made again when they are needed |
 | search index, index of references | built again by the import |
 | environment of the site: secret key, mail server, storage | belongs to the server |
+| what other apps store that only this project has, for example those of a desktop app | not there; the export names these apps in a note |
+
+A page of a type that such an app brought is in the package like every page, but without the app's own fields. A site
+without the app shows it empty; it can be deleted there, not edited.
 
 The links to confirm or leave the newsletter stay valid. Their random text is in the package: a
 link that is no longer known would look as if it had worked, and the mails would go on.
@@ -110,7 +115,10 @@ link that is no longer known would look as if it had worked, and the mails would
 
 All other values arrive as they were.
 
-- **Address:** the new site keeps its own. Where texts, links and settings of the site name the old address
+- **Podcast of the new site:** `setup_instance` made an empty one, and it goes. A site with only a blog has no podcast after
+  the import, and running `setup_instance` again, as every deploy does, does not bring it back.
+- **Address:** the new site keeps its own, whatever scheme and port the two have, such as `http://127.0.0.1:8123`
+  and `https://my-podcast.example.com`. Where texts, links and settings of the site name the old address
   (`site.url`), the new one is put in. The GUIDs of the episodes, the words of visitors, the consent of
   subscribers and the history stay untouched.
 - **Owner:** the oldest active superuser of the package gets the name, mail address and password of the account
@@ -122,20 +130,21 @@ All other values arrive as they were.
 
 A planned episode is published here at its date too, and by the old site as long as that runs.
 
-Export, import and export again give the same rows and the same media, except for these four points.
+Export, import and export again give the same rows and the same media, except for these points.
 
 ## Checks
 
-A package is refused, and nothing changed, if one of these is not true:
+A package is refused, and nothing changed, if one of these is not true. `import_site --check` tests them alone:
 
 1. It is a readable ZIP file with a `manifest.json` of a known `format` and `format_version`.
 2. The entries are exactly those in `files`, each once, with the right size and SHA-256.
 3. Every path is relative and starts with `content/`, `media/` or `private/`; it has no empty part, `.`, `..`,
    backslash or control character.
-4. The schema fits, see below.
-5. Every row has the fields of its model with valid values, each primary key exists once, and each link leads to a
-   row of the package.
-6. Every file that a row names is in `files` or in `missing`, and every file in `media/` and `private/` belongs to a row.
+4. The schema fits, see below, and the new site has the themes that the package uses.
+5. There is enough free space for all files of the package.
+6. Every row has the fields of its model with valid values, each primary key exists once, and each link leads to a
+   row of the package. Exactly one row of `wagtailcore.site` is the default site.
+7. Every file that a row names is in `files` or in `missing`, and every file in `media/` and `private/` belongs to a row.
 
 ## Older and newer packages
 
@@ -155,18 +164,28 @@ As the user of the site and with its variables, like every command in [deploymen
 
 ```shell
 .venv/bin/python manage.py export_site /path/to/my-podcast.zip
+.venv/bin/python manage.py import_site --check /path/to/my-podcast.zip   # only look
 .venv/bin/python manage.py import_site /path/to/my-podcast.zip
 ```
 
 - **`export_site`** runs beside the site and keeps nobody from writing. All rows come from one moment. The files on
-  the disk are held for this moment with hard links in `DATA_DIR/export-site`, so one that is deleted
+  the disk are held for this moment with hard links in `DATA_DIR/tmp/export-site`, so one that is deleted
   meanwhile is still in the package. The package appears under its name when it is complete; until
-  then it ends with `.part`. A file that is already there is not overwritten. Only the user of the site can read it.
+  then it is in that directory too, or, if the target is on another disk, beside the target with the ending `.part`. A file that is already there is not overwritten. Only the user of the site can read it.
 - **`import_site`** needs a site after `migrate` and `setup_instance`, into which nobody has put anything. A look at the
-  CMS does no harm. The directory or bucket for its files has to be new too: it never replaces a file. It unpacks to `DATA_DIR/import-site`, checks everything, moves the files to
+  CMS does no harm. The directory or bucket for its files has to be new too: it never replaces a file. It unpacks the media to `DATA_DIR/tmp/import-site`, checks everything, moves the files to
   their places and replaces all rows in one transaction. After an error or a stop the site is as new as before. After
   a kill or a power cut the database is unchanged too; the next start removes the files that are left over.
   The site may run, but should not be handed over before the end.
+- **`import_site --check`** reads the whole package and says whether the import can work: a new site, version, theme, space,
+  checksums, rows and links. It writes nothing, takes no lock and leaves the site as it is. Two things show only later: what the
+  database itself refuses, such as two pages with the same path (`invalid`), and on a disk that takes `A.jpg` and `a.jpg` for the same
+  file, as on most Macs, a package with both (`damaged`). The import changes nothing then either. The
+  import does the same checks by itself, those of version, theme and space before it writes the first byte.
+- **Unfinished files** are only in `DATA_DIR/tmp`. Leave this directory out of backups: a file that grows while it is
+  copied can spoil one. Put the package there too (create the directory with mode `0700` if it is missing; not into the two directories above, which the commands empty) or outside of
+  `DATA_DIR`, and delete it when it is no longer needed; the commands never do. After an error or a stop they remove their
+  files, and after a kill the next start of the same command does.
 - **Speed and space:** both write 10 MB per second at most and leave 5 GB free, because other sites share the
   disk. With `--full-speed`, for example in a desktop app, they do neither. The export needs the size of the
   media once more, the import too: files are moved to their places, not copied. Memory stays at about 150 MB, however large the files are.
@@ -175,18 +194,19 @@ As the user of the site and with its variables, like every command in [deploymen
 
 ### For programs that call them
 
-With `--progress-json` each line on standard output is a JSON object, as with `import_feed`: `name`, `state`
-(`running`, `ok`, `failed`), `message`, `current`, `total`. At most one line per second and step.
+With `--progress-json` each line on standard output is a JSON object with the same five keys as those of `import_feed`: `name`,
+`state` (`running`, `ok`, `failed`), `message`, `current`, `total`. At most one line per second and step.
 
 | Command | Steps |
 |---|---|
 | `export_site` | `content` (tables), `files` (bytes), `result` |
 | `import_site` | `check` (bytes), `files` (files), `content` (rows; after the last one the indexes are built), `result` |
+| `import_site --check` | `check` (bytes), `result` |
 
-The last line is the result:
+The last line is the result, with three more keys:
 
 ```json
-{"name": "result", "state": "ok", "code": "imported", "message": "The site is here.",
+{"name": "result", "state": "ok", "message": "The site is here.", "current": null, "total": null, "code": "imported",
  "texts": {"en": "The site is here.", "de": "Die Seite ist da."},
  "notes": [{"en": "Missing files: 1. The old site had lost them already.", "de": "Fehlende Dateien: 1. Sie waren schon auf der alten Seite verloren."}]}
 ```
@@ -198,6 +218,7 @@ the command was stopped from outside.
 | `code` | From | What to do |
 |---|---|---|
 | `exported`, `imported` | | done |
+| `checked` | `--check` | the package fits: import it |
 | `busy` | both | another export or import of this site runs: later again |
 | `no_space` | both | make space, then again |
 | `not_migrated` | both | `migrate`, then again |
@@ -208,6 +229,7 @@ the command was stopped from outside.
 | `not_new` | import | a new site, also with new storage; after a run without a result line it means that this one was finished |
 | `no_package`, `damaged` | import | upload again |
 | `invalid` | import | new export; look into the log, because an export should never make such a package |
+| `theme` | import | another theme in the old site and a new export, or install the theme here |
 | `newer` | import | update this site, then again |
 | `older` | import | see [Older and newer packages](#older-and-newer-packages) |
 

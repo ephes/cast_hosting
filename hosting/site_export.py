@@ -4,6 +4,7 @@ The rows come from one moment of the database, and in this moment every file on 
 link). So the package fits together, although the site goes on and may delete files while they are copied.
 """
 
+import errno
 import hashlib
 import json
 import math
@@ -20,7 +21,7 @@ from typing import Any, BinaryIO
 import cast
 import django
 import wagtail
-from cast.models import Podcast, TemplateBaseDirectory
+from cast.models import Blog, Podcast, TemplateBaseDirectory
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.storage import Storage
@@ -41,12 +42,14 @@ from .package_format import (
     in_both_languages,
     last_keys,
     one_at_a_time,
+    other_apps,
     packed_fields,
     packed_models,
     path_of,
     schema,
     snapshot,
     to_json,
+    work_directory,
 )
 from .package_format import Names as NamesOfTypes
 
@@ -58,6 +61,7 @@ Files = dict[str, tuple[Storage, str]]
 
 def export_site(target: Path, progress: Progress, *, full_speed: bool = False) -> list[dict[str, str]]:
     """Write the package and return what the customer should know about it."""
+    work = work_directory("export-site")  # first, because the package may go beside it
     if target.exists() or not target.parent.is_dir():
         raise PackageError("target", str(target))
     migrations: dict[str, list[str]] = {}
@@ -65,7 +69,6 @@ def export_site(target: Path, progress: Progress, *, full_speed: bool = False) -
         migrations.setdefault(app, []).append(name)
 
     with one_at_a_time("export.lock"):
-        work = Path(settings.DATA_DIR, "export-site")
         try:
             lost: set[str] = set()
             while True:
@@ -75,6 +78,7 @@ def export_site(target: Path, progress: Progress, *, full_speed: bool = False) -
                     site = _describe_site()
                     files = _write_rows(work, progress)
                     keys = last_keys()
+                    others = other_apps()
                     missing = _hold_files(files, work)
                 if missing <= lost:
                     break
@@ -100,16 +104,17 @@ def export_site(target: Path, progress: Progress, *, full_speed: bool = False) -
             _pack(target, work, files, manifest, progress, full_speed)
         finally:
             shutil.rmtree(work, ignore_errors=True)
-    return [in_both_languages("missing_files", count=len(missing))] if missing else []
+    notes = [in_both_languages("missing_files", count=len(missing))] if missing else []
+    return [*notes, in_both_languages("other_apps", apps=", ".join(others))] if others else notes
 
 
 def _describe_site() -> dict[str, str]:
     site = Site.objects.get(is_default_site=True)
-    podcast = Podcast.objects.first()
+    show = Podcast.objects.first() or Blog.objects.first()
     theme = TemplateBaseDirectory.objects.filter(site=site).first()
     return {
         "url": settings.SITE_URL,
-        "title": podcast.title if podcast else site.site_name,
+        "title": show.title if show else site.site_name,
         "language": settings.LANGUAGE_CODE,
         "time_zone": settings.TIME_ZONE,
         "theme": theme.name if theme else "",
@@ -187,7 +192,7 @@ def _pack(
     if shutil.disk_usage(target.parent).free < total + (0 if full_speed else MIN_FREE_BYTES):
         raise PackageError("no_space", f"{total} bytes")
 
-    unfinished = target.with_name(f"{target.name}.part")
+    unfinished = _place_for_unfinished(target, work)
     listed, done = [], 0
     try:
         # Only for the account of the site: there are drafts and addresses in it.
@@ -216,6 +221,20 @@ def _pack(
         os.replace(unfinished, target)
     finally:
         unfinished.unlink(missing_ok=True)
+
+
+def _place_for_unfinished(target: Path, work: Path) -> Path:
+    """In the work directory, where no backup takes it and the next export finds what a killed one left."""
+    inside, beside = work / "package", target.with_name(f"{target.name}.part")
+    inside.touch()
+    try:
+        os.replace(inside, beside)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        return beside  # another disk, to which a finished file cannot be moved
+    beside.unlink()
+    return inside
 
 
 def _open(held: Path, storage: Storage | None, name: str) -> BinaryIO:

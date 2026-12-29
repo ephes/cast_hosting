@@ -7,18 +7,21 @@ from datetime import UTC, datetime, time, timedelta
 from cast.comments.models import CommentAuthorMeta
 from cast.models import (
     Audio,
+    Blog,
     ChapterMark,
     Contributor,
     ContributorLink,
     Episode,
     EpisodeContributor,
     Gallery,
+    HomePage,
     ItunesArtWork,
     NewsletterDelivery,
     NewsletterIssue,
     NewsletterSettings,
     NewsletterSubscriber,
     Podcast,
+    Post,
     PostCategory,
     Season,
     SpamFilter,
@@ -224,6 +227,28 @@ def fill() -> None:
     issue = NewsletterIssue.objects.create(post=first.post_ptr, blog=podcast.blog_ptr, status="sent")
     NewsletterDelivery.objects.create(issue=issue, subscriber=reader, status="sent")
     VoxhelmSettings.objects.update_or_create(site=site, defaults={"api_token": "secret-key", "language": "de"})
+
+
+def fill_with_a_blog() -> None:
+    """After ``setup_instance``: a site without a podcast."""
+    owner, home = get_user_model().objects.get(), HomePage.objects.get()
+    blog = Blog(title="Nur Text", slug="blog", owner=owner, author="Eva")
+    home.add_child(instance=blog)
+    blog.save_revision(user=owner).publish()
+    audio = Audio(user=owner, title="Klang", duration=timedelta(seconds=1))
+    audio.mp3.save("klang.mp3", ContentFile(SILENCE), save=False)
+    audio.save(duration=False, cache_file_sizes=False)
+    text = {"type": "paragraph", "value": "<p>Hallo https://a.example.com/blog/</p>"}
+    body = [{"type": "overview", "value": [text, {"type": "audio", "value": audio.pk}]}]
+    post = Post(title="Erster Beitrag", slug="erster", owner=owner, body=json.dumps(body))
+    blog.add_child(instance=post)
+    post.save_revision(user=owner).publish()
+    draft = Post(title="Entwurf", slug="entwurf", owner=owner, live=False)
+    blog.add_child(instance=draft)
+    draft.save_revision(user=owner)
+    home.alias_for_page = blog
+    home.save_revision(user=owner).publish()
+    Podcast.objects.get().delete()
 
 
 def rows() -> dict[str, int]:

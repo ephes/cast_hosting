@@ -83,15 +83,25 @@ def run(tmp_path_factory):
     for command in (["migrate", "--noinput"], setup):
         subprocess.run([sys.executable, "manage.py", *command], env=env, check=True, capture_output=True)
 
-    def run(template: dict[str, str] | None = None, **values: str) -> subprocess.CompletedProcess[str]:
+    def run(
+        template: dict[str, str] | None = None, before: str = "", **values: str
+    ) -> subprocess.CompletedProcess[str]:
         # The warm-up writes into the template, so each run gets a copy of its own, as the parent makes one.
         copy = {"DATA_DIR": str(shutil.copytree(data, tmp_path_factory.mktemp("copy"), dirs_exist_ok=True))}
         site = json.dumps({**base, **SITE, **copy, **values})
+        if before:
+            subprocess.run([sys.executable, "-c", before], env=env | copy, check=True, capture_output=True)
         return subprocess.run(
             [sys.executable, "-c", PROCESS, site], env=env | copy | (template or {}), capture_output=True, text=True
         )
 
     return run
+
+
+def test_the_template_can_be_a_site_with_a_blog(run):
+    setup = "import django; django.setup(); from tests.full_site import fill_with_a_blog; fill_with_a_blog()"
+    done = run(before=setup)
+    assert done.returncode == 0, done.stderr
 
 
 def test_site_has_its_own_values_and_nothing_of_the_template(run):

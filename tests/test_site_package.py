@@ -4,6 +4,7 @@ The sites are processes of their own with a database on the disk, as on a server
 directory with the socket of a PostgreSQL server, adds the way over PostgreSQL (``just test-postgres``).
 """
 
+import errno
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from cast.models import Audio, Episode, Podcast, Post
@@ -26,10 +28,10 @@ from django.db.models import CASCADE, CharField, ForeignKey
 from wagtail.models import Page, PageViewRestriction
 
 import hosting
-from hosting import package_format, site_import
+from hosting import package_format, site_export, site_import
 from hosting.package_format import LEFT_OUT, OF_THE_SERVER, PACKED, TEXTS, PackageError, packed_models
 from hosting.site_export import export_site
-from hosting.site_import import import_site
+from hosting.site_import import check_package, import_site
 
 from .conftest import PASSWORD
 from .full_site import SECRETS
@@ -44,9 +46,11 @@ POSTGRES = os.environ.get("SITE_PACKAGE_TEST_PG", "")
 class SiteOnDisk:
     def __init__(self, directory: Path, database: str = "", address: str = ADDRESS) -> None:
         self.directory = directory
+        self.address = address
         self.environment = os.environ | {
             "DJANGO_READ_DOT_ENV_FILE": "false",
             "DJANGO_SETTINGS_MODULE": "config.settings",
+            "PYTHONPATH": str(CODE),
             "DJANGO_SECRET_KEY": "test-only",
             "DJANGO_LANGUAGE_CODE": "de",
             "DATA_DIR": str(directory),
@@ -167,6 +171,9 @@ def test_the_new_site_works(package, new_site):
     lines = site.manage("import_site", str(package), "--full-speed", "--progress-json").splitlines()
     steps = [json.loads(line) for line in lines]
     assert [step["name"] for step in steps if step["state"] == "ok"] == ["check", "files", "content", "result"]
+    as_import_feed = ["name", "state", "message", "current", "total"]
+    assert [list(step)[:5] for step in steps] == [as_import_feed] * len(steps)
+    assert {len(step) for step in steps[:-1]} == {5}
     assert steps[-1]["texts"] == {"en": "The site is here.", "de": "Die Seite ist da."}
     assert [note["en"].split(":")[0] for note in steps[-1]["notes"]] == [
         "Other accounts that need a new password",
@@ -180,14 +187,8 @@ def test_the_new_site_works(package, new_site):
 def look_at_new_site(password: str) -> None:
     """Runs in the new site."""
     from cast.models import NewsletterSettings, VoxhelmSettings
-    from django.conf import settings
-    from django.test import Client, override_settings
 
-    # The tests need no collectstatic.
-    static = {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
-    override_settings(STORAGES=settings.STORAGES | static).enable()
-
-    guest = Client(HTTP_HOST="b.example.com", HTTP_X_FORWARDED_PROTO="https")
+    guest = guest_of("https://b.example.com")
     feed = guest.get("/show/feed/podcast/mp3/rss.xml").content.decode()
     # The GUID of an episode is the same, everything else has the new address.
     assert f">{ADDRESS}/?p=1</guid>" in feed
@@ -211,10 +212,150 @@ def look_at_new_site(password: str) -> None:
     assert (owner.pk, owner.email, owner.check_password(password)) == (1, "neu@example.com", True)
     helper = User.objects.exclude(pk=owner.pk).get()
     assert (helper.username, helper.has_usable_password()) == ("redaktion-2", False)
-    editor = Client(HTTP_HOST="b.example.com", HTTP_X_FORWARDED_PROTO="https")
+    editor = guest_of("https://b.example.com")
     assert editor.login(username="redaktion", password=password)
     for page in Episode.objects.all():
         assert editor.get(f"/cms/pages/{page.pk}/edit/").status_code == 200
+
+
+def guest_of(address: str):
+    """A client in the process of a site."""
+    from django.conf import settings
+    from django.test import Client, override_settings
+
+    # The tests need no collectstatic.
+    static = {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
+    override_settings(STORAGES=settings.STORAGES | static).enable()
+    scheme, _, host = address.partition("://")
+    return Client(HTTP_HOST=host, HTTP_X_FORWARDED_PROTO=scheme)
+
+
+def test_to_a_desktop_app_and_back(package, new_site):
+    """The address has another scheme and port there, and nothing of it stays behind on the way back."""
+    local = "http://127.0.0.1:8123"
+    desktop, server = new_site(address=local), new_site()
+    desktop.manage("import_site", str(package), "--full-speed")
+    desktop.python(f"from tests.test_site_package import look_at_the_address; look_at_the_address({local!r})")
+    package_of_the_desktop = desktop.export()
+    site = json.loads(Changed(package_of_the_desktop).files["content/wagtailcore.site.jsonl"])
+    assert (site["hostname"], site["port"]) == ("127.0.0.1", 8123)
+    server.manage("import_site", str(package_of_the_desktop), "--full-speed")
+    back = server.export()
+    assert content(back) == content(package)
+    with zipfile.ZipFile(back) as archive:
+        assert not [name for name in archive.namelist() if local.encode() in archive.read(name)]
+
+
+def look_at_the_address(address: str) -> None:
+    """Runs in the new site."""
+    guest = guest_of(address)
+    feed = guest.get("/show/feed/podcast/mp3/rss.xml").content.decode()
+    assert set(re.findall(r"https://a\.example\.com[^<&\"]*", feed)) == {f"{ADDRESS}/?p=1", "https://a.example.com.au"}
+    audio = re.search(r'<enclosure[^>]* url="([^"]+)"', feed)[1]
+    assert audio.startswith(f"{address}/")
+    assert guest.get(audio.removeprefix(address)).status_code in {200, 302}
+    assert f'href="{address}/show/"' in Podcast.objects.get().description
+    assert guest.get("/show/folge-eins/").status_code == 200
+
+
+def test_a_site_with_only_a_blog(new_site):
+    old = new_site()
+    old.python("from tests.full_site import fill_with_a_blog; fill_with_a_blog()")
+    package = old.export()
+    assert Changed(package).manifest["site"]["title"] == "Nur Text"
+    site = new_site(address="https://b.example.com")
+    site.manage("import_site", str(package), "--full-speed")
+    again = new_site()
+    again.manage("import_site", str(site.export()), "--full-speed")
+    assert content(again.export()) == content(package)
+
+    lines = site.manage("import_site", str(package), "--progress-json", code=1).splitlines()
+    assert json.loads(lines[-1])["code"] == "not_new"
+    look = "from tests.test_site_package import look_at_the_blog; look_at_the_blog()"
+    site.python(look)
+    # Every deploy does this, and it must not bring the empty podcast back.
+    output = site.manage("setup_instance", "--title=Neu", "--username=redaktion")
+    assert "Feed: https://b.example.com/blog/feed/rss.xml" in output
+    site.python(look)
+
+
+def look_at_the_blog() -> None:
+    """Runs in the new site."""
+    assert not Podcast.objects.exists()
+    guest = guest_of("https://b.example.com")
+    assert guest.get("/show/").status_code == 404
+    assert guest.get("/").headers["Location"].endswith("/blog/")
+    assert "Erster Beitrag" in guest.get("/blog/").content.decode()
+    assert "Hallo https://b.example.com/blog/" in guest.get("/blog/erster/").content.decode()
+    assert guest.get("/media/cast_audio/klang.mp3").status_code == 200
+    assert guest.get("/blog/entwurf/").status_code == 404
+    for kind in ("rss", "atom"):
+        feed = guest.get(f"/blog/feed/{kind}.xml")
+        assert feed.status_code == 200
+        assert "https://b.example.com/blog/erster/" in feed.content.decode()
+        assert "a.example.com" not in feed.content.decode()
+    editor = guest_of("https://b.example.com")
+    editor.force_login(get_user_model().objects.get())
+    blog = Page.objects.get(slug="blog")
+    pages = [f"/cms/pages/{page.pk}/edit/" for page in Page.objects.filter(depth__gt=1)]
+    for address in ["/cms/", f"/cms/pages/{blog.pk}/", f"/cms/pages/add/cast/post/{blog.pk}/", *pages]:
+        assert editor.get(address).status_code == 200, address
+
+
+def test_an_app_that_only_one_site_has(package, new_site):
+    """A desktop app brings its own. What it stores stays there, and the export says so."""
+    desktop = new_site()
+    desktop.environment["DJANGO_SETTINGS_MODULE"] = "tests.settings_with_tour"
+    desktop.manage("migrate", "--noinput")
+    desktop.manage("import_site", str(package), "--full-speed")
+    shutil.rmtree(desktop.directory / "tmp")
+    own = desktop.directory / "tmp/own.zip"  # the recommended place, in a site that has never used it
+    lines = desktop.manage("export_site", str(own), "--full-speed", "--progress-json").splitlines()
+    assert json.loads(lines[-1])["notes"] == []  # nothing stored yet
+
+    desktop.python("from tests.test_site_package import use_the_tour; use_the_tour()")
+    more = desktop.directory / "more.zip"
+    lines = desktop.manage("export_site", str(more), "--full-speed", "--progress-json").splitlines()
+    assert json.loads(lines[-1])["notes"] == [
+        {
+            "en": "Not in the package is what these extensions of the site store: Tour.",
+            "de": "Nicht im Paket ist, was diese Erweiterungen der Seite speichern: Tour.",
+        }
+    ]
+    assert set(Changed(more).manifest["migrations"]) == {label.split(".")[0] for label in PACKED}
+
+    for name in (own, more):
+        site = new_site()
+        site.manage("import_site", str(name), "--full-speed", "--check")
+        site.manage("import_site", str(name), "--full-speed")
+        assert content(site.export()) == content(name)
+    # A page of the app is there without what the app knew about it, and can be deleted.
+    site.python("from tests.test_site_package import delete_the_tour; delete_the_tour()")
+
+
+def use_the_tour() -> None:
+    """Runs in the site with the app."""
+    from django.contrib.auth.models import Group, Permission
+
+    from .tour.models import Stop, TourPage
+
+    stop = Stop.objects.create(text="Hier", episode=Episode.objects.first())
+    stop.save_revision()
+    Group.objects.first().permissions.add(Permission.objects.get(codename="add_stop"))
+    page = TourPage(title="Rundgang", slug="rundgang")
+    Page.objects.get(depth=2).add_child(instance=page)
+    page.save_revision().publish()
+
+
+def delete_the_tour() -> None:
+    """Runs in the site without the app."""
+    editor = guest_of(ADDRESS)
+    editor.force_login(get_user_model().objects.get(username="redaktion"))
+    page = Page.objects.get(slug="rundgang")
+    assert editor.get("/show/").status_code == 200
+    assert editor.get(f"/cms/pages/{page.get_parent().pk}/").status_code == 200
+    assert editor.post(f"/cms/pages/{page.pk}/delete/").status_code == 302
+    assert not Page.objects.filter(slug="rundgang").exists()
 
 
 def test_a_package_has_no_secrets(package):
@@ -336,7 +477,58 @@ def test_no_file_is_overwritten(old_site, tmp_path):
     lines = old_site.manage("export_site", str(there), "--progress-json", code=1).splitlines()
     assert json.loads(lines[-1])["code"] == "target"
     assert there.read_text() == "mine"
-    assert not (old_site.directory / "export-site").exists()
+    assert not (old_site.directory / "tmp/export-site").exists()
+
+
+def test_unfinished_files_are_where_no_backup_looks(package, the_site, settings, monkeypatch, tmp_path):
+    """A backup fails when a file grows while it copies it. It leaves out ``tmp``."""
+    put(package)
+    data, seen = Path(settings.DATA_DIR), set()
+    left = data / "tmp/export-site/package"
+    left.parent.mkdir(parents=True)
+    left.write_bytes(b"from a killed export")
+    (data / "tmp/of-somebody-else").write_text("x")
+
+    def look(*_) -> None:
+        seen.update(path.relative_to(data).parts[0] for path in data.rglob("*") if path.is_file())
+
+    look()
+    before = seen | {"export.lock"}
+    export_site(data / "site.zip", look, full_speed=True)
+    assert seen == before
+    assert [path.name for path in (data / "tmp").iterdir()] == ["of-somebody-else"]
+    (data / "tmp/of-somebody-else").unlink()
+    assert content(data / "site.zip") == content(package)
+    (data / "site.zip").unlink()
+
+    # The finished file cannot be moved to another disk.
+    move = os.replace
+
+    def another_disk(source, target) -> None:
+        if Path(source).parent != Path(target).parent:
+            raise OSError(errno.EXDEV, "another disk")
+        move(source, target)
+
+    monkeypatch.setattr(site_export.os, "replace", another_disk)
+    export_site(tmp_path / "site.zip", lambda *_: None, full_speed=True)
+    assert content(tmp_path / "site.zip") == content(package)
+    assert [path.name for path in tmp_path.iterdir()] == ["site.zip"]
+
+
+def test_an_import_unpacks_where_no_backup_looks(package, the_site, settings):
+    data, before = Path(settings.DATA_DIR), set(the_site()[1])
+
+    def look(step: str, *_: int) -> None:
+        if step == "check":
+            files = {path for path in data.rglob("*") if path.is_file()}
+            assert {path.relative_to(data).parts[0] for path in files - before} <= {
+                "tmp",
+                "import.lock",
+                "export.lock",
+            }
+
+    import_site(package, look, full_speed=True)
+    assert not list((data / "tmp").iterdir())
 
 
 # PACKAGES THAT ARE REFUSED
@@ -385,7 +577,7 @@ def the_site(setup_instance, settings):
             for model in packed_models()
         }
         files = sorted(path for root in roots for path in root.rglob("*") if path.is_file())
-        return rows, files, Path(settings.DATA_DIR, "import-site").exists()
+        return rows, files, Path(settings.DATA_DIR, "tmp/import-site").exists()
 
     def columns(model):
         return [field.attname for field in model._meta.local_concrete_fields if field.name != "body"]
@@ -477,6 +669,12 @@ def of_a_version_with_other_data(package, target):
     changed.write(target)
 
 
+def with_an_unknown_theme(package, target):
+    changed = Changed(package)
+    changed.manifest["site"]["theme"] = "neon"
+    changed.write(target)
+
+
 def with_a_lost_file_outside(package, target):
     changed = Changed(package)
     changed.rows("cast.audio", lambda rows: rows[0].update(oga="../../db.sqlite3"))
@@ -530,6 +728,12 @@ def outside(path):
         pytest.param(
             changed_rows("wagtailcore.site", lambda rows: rows[0].update(is_default_site=False)), "invalid", id="site"
         ),
+        (with_an_unknown_theme, "theme"),
+        pytest.param(
+            changed_rows("cast.blog", lambda rows: rows[0].update(template_base_dir="neon")),
+            "theme",
+            id="theme-of-blog",
+        ),
         (of_a_newer_format, "newer"),
         (of_a_newer_version, "newer"),
         (of_a_version_with_other_data, "older"),
@@ -541,7 +745,44 @@ def test_a_bad_package_changes_nothing(write, code, package, the_site, tmp_path)
     with pytest.raises(PackageError) as error:
         put(tmp_path / "bad.zip")
     assert error.value.code == code, error.value
+    with pytest.raises(PackageError) as error:
+        check_package(tmp_path / "bad.zip", lambda *_: None, full_speed=True)
+    assert error.value.code == code, error.value
     assert the_site() == before
+
+
+def test_a_check_writes_nothing(package, new_site):
+    site = new_site()
+
+    def state() -> dict[Path, tuple[int, int]]:
+        files = {path: path.stat() for path in site.directory.rglob("*")}
+        # Whoever opens the database makes and removes two files beside it.
+        return {
+            path: (file.st_size, file.st_mtime_ns)
+            for path, file in files.items()
+            if path.is_file() and not path.name.endswith(("-wal", "-shm"))
+        }
+
+    before = state()
+    lines = site.manage("import_site", str(package), "--full-speed", "--check", "--progress-json").splitlines()
+    assert state() == before
+    steps = [json.loads(line) for line in lines]
+    assert [step["name"] for step in steps if step["state"] == "ok"] == ["check", "result"]
+    assert (steps[-1]["code"], steps[-1]["texts"]["de"]) == ("checked", "Das Paket passt zu dieser Seite.")
+    site.manage("import_site", str(package), "--full-speed")
+    lines = site.manage("import_site", str(package), "--check", "--progress-json", code=1).splitlines()
+    assert json.loads(lines[-1])["code"] == "not_new"
+
+
+@pytest.mark.parametrize("look", [check_package, import_site])
+@pytest.mark.parametrize(("full_speed", "besides"), [(True, 0), (False, site_import.MIN_FREE_BYTES)])
+def test_there_has_to_be_enough_space(look, full_speed, besides, package, the_site, monkeypatch):
+    size = sum(file["size"] for file in Changed(package).manifest["files"])
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=size + besides - 1))
+    steps = []
+    with pytest.raises(PackageError) as error:
+        look(package, lambda *step: steps.append(step), full_speed=full_speed)
+    assert (error.value.code, steps) == ("no_space", [])
 
 
 def test_an_older_package_gets_the_defaults_of_new_fields(package, the_site, tmp_path):
@@ -633,6 +874,12 @@ def test_a_killed_import_is_cleaned_up_by_the_next(package, the_site, monkeypatc
         put(package)
     monkeypatch.undo()
     assert len(the_site()[1]) > 10
+    # These files are no reason against another import, and neither is the space that they take.
+    size = sum(file["size"] for file in Changed(package).manifest["files"])
+    moved = sum(path.stat().st_size for path in the_site()[1])
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=size - moved))
+    check_package(package, lambda *_: None, full_speed=True)
+    monkeypatch.undo()
     refused_as(tmp_path / "no.zip", "no_package")
     assert the_site() == before
 
@@ -672,6 +919,14 @@ def test_errors_in_both_languages(the_site, tmp_path, capsys):
     assert (result["name"], result["state"], result["code"]) == ("result", "failed", "no_package")
     assert result["message"] == result["texts"]["de"] == TEXTS["no_package"][1]
     assert result["texts"]["en"] == TEXTS["no_package"][0]
+
+
+def test_the_error_names_the_theme(package, the_site, tmp_path, capsys):
+    with_an_unknown_theme(package, tmp_path / "neon.zip")
+    with pytest.raises(CommandError, match="theme “neon”"):
+        call_command("import_site", str(tmp_path / "neon.zip"), "--progress-json", "--check")
+    texts = json.loads(capsys.readouterr().out)["texts"]
+    assert "theme “neon”" in texts["en"] and "Theme „neon“" in texts["de"]
 
 
 # THE DESCRIPTION

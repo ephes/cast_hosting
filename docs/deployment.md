@@ -75,7 +75,8 @@ The command can run again at any time, for example in every deploy. It then only
 the address and the language to the database. Title, theme and pages stay as the customer left them, a
 chosen password is kept, and there is never a second account. A podcast from before there
 was an author gets its title as the author if nobody has edited the page yet. A podcast page
-that somebody deleted is created again, without episodes.
+that somebody deleted is created again, without episodes, unless the site has a blog: it may be a
+[site that moved here](#move-a-whole-site) and never had a podcast.
 
 ## Move a podcast here
 
@@ -149,10 +150,11 @@ the other instances of the host.
 
 ```shell
 .venv/bin/python manage.py export_site /path/to/my-podcast.zip   # in the old site, while it is running
-.venv/bin/python manage.py import_site /path/to/my-podcast.zip   # in a new one, after setup_instance
+.venv/bin/python manage.py import_site --check /path/to/my-podcast.zip   # in a new one, after setup_instance: does it fit?
+.venv/bin/python manage.py import_site /path/to/my-podcast.zip
 ```
 
-One file takes everything along, also drafts, planned episodes, comments and settings, and it does not matter
+One file takes everything along, podcasts and blogs, also drafts, planned episodes, comments and settings, and it does not matter
 which of the two databases a site uses. [site-package.md](site-package.md) describes the file, what is not in
 it, and the output of the commands for other programs.
 
@@ -282,7 +284,8 @@ a site with a PostgreSQL database needs a process of its own.
 - **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
   `db.sqlite3-shm`, put the copy in place and start the service again. An old WAL file next
   to the copy damages it.
-- **Backup:** `DATA_DIR` without `cache`. Copy a running SQLite database with
+- **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
+  imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database
   (`pg_dump`) and the files under `S3_PREFIX` need a backup of their own.
 - **Remove:** stop the service, then delete `DATA_DIR` and, if used, the PostgreSQL

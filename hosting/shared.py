@@ -1,6 +1,6 @@
 """This project under ``packages/django-shared-parent``: many sites from one warm parent process."""
 
-from cast.models import Episode, Podcast
+from cast.models import Blog, Episode, Podcast, Post
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
@@ -28,22 +28,26 @@ MAY_DIFFER = {
 def warm_up(client: Client) -> None:
     """Open every kind of page once, as a guest and as the editor, in both languages."""
     fill_registers()
-    podcast = Podcast.objects.get()
-    episode = Episode(title="Episode", slug="episode", body=[("overview", [("paragraph", "<p>Text</p>")])])
-    podcast.add_child(instance=episode)
+    podcast = Podcast.objects.first()
+    show, kind = (podcast, Episode) if podcast else (Blog.objects.get(), Post)
+    page = kind(title="Episode", slug="episode", body=[("overview", [("paragraph", "<p>Text</p>")])])
+    show.add_child(instance=page)
     guest = [
-        *("/", "/health/", "/nothing-here/", podcast.url, episode.url),
-        reverse("cast:latest_entries_feed", kwargs={"slug": podcast.slug}),
-        reverse("cast:podcast_feed_rss", kwargs={"slug": podcast.slug, "audio_format": "mp3"}),
-        reverse("cast:podcast_feed_atom", kwargs={"slug": podcast.slug, "audio_format": "mp3"}),
+        *("/", "/health/", "/nothing-here/", show.url, page.url),
+        reverse("cast:latest_entries_feed", kwargs={"slug": show.slug}),
         reverse("wagtailadmin_login"),
     ]
+    if podcast:
+        guest += [
+            reverse(f"cast:podcast_feed_{format}", kwargs={"slug": show.slug, "audio_format": "mp3"})
+            for format in ("rss", "atom")
+        ]
     editor = [
         reverse("wagtailadmin_home"),
-        reverse("wagtailadmin_explore", args=[podcast.pk]),
-        reverse("wagtailadmin_pages:edit", args=[podcast.pk]),
-        reverse("wagtailadmin_pages:edit", args=[episode.pk]),
-        reverse("wagtailadmin_pages:add", args=["cast", "episode", podcast.pk]),
+        reverse("wagtailadmin_explore", args=[show.pk]),
+        reverse("wagtailadmin_pages:edit", args=[show.pk]),
+        reverse("wagtailadmin_pages:edit", args=[page.pk]),
+        reverse("wagtailadmin_pages:add", args=["cast", kind._meta.model_name, show.pk]),
         reverse("castaudio:index"),
         reverse("castaudio:add"),
         reverse("wagtailimages:index"),

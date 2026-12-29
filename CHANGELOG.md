@@ -5,8 +5,13 @@
 - A whole site fits into one file: `export_site` writes it while the site is running, `import_site` puts it into a new
   site. It holds pages with drafts, versions and planned episodes, audio, images, transcripts, chapters, people,
   comments, newsletter, theme and settings, but no passwords and keys. It works between SQLite and PostgreSQL in both
-  directions, and a damaged or incomplete file is refused before anything changes. `docs/site-package.md` describes the
-  file and the output for programs that call the commands. No migration.
+  directions, and a damaged or incomplete file is refused before anything changes. `import_site --check` says whether a
+  package fits (version, theme, free space, checksums, content) and writes nothing. Podcasts, blogs and sites with only a
+  blog move, also between a local address such as `http://127.0.0.1:8123` and `https`. When other apps of the
+  project store something that stays behind, the export says so. Unfinished files are only in `DATA_DIR/tmp`: leave it out
+  of backups. `docs/site-package.md` describes the file and the output for programs that call the commands. No migration.
+- `setup_instance`, and with it every update of a site, leaves a site alone that has a blog and no podcast. It would have
+  added an empty podcast and led the start page to it. The shared parent can be warmed up with such a site too.
 - Nothing typed last is lost any more when somebody saves an episode right after the last key, for example with
   Ctrl+S or Cmd+S. Wagtail's text editor gives the text to the form a quarter of a second later; now saving waits for
   that (`hosting/static/hosting/autosave.js`).

@@ -1,11 +1,13 @@
 """Put a package with a whole podcast site into a new site, see docs/site-package.md.
 
-1. Unpack it next to the data of the site and check all of it. Nothing of the site has changed until here.
+1. Unpack its files next to the data of the site and check all of it. Nothing of the site has changed until here.
 2. Move the files to their places. No row knows them yet, and a list on the disk says which ones they are.
 3. Replace all rows in one transaction. When it ends, the site is there.
 
 Whatever stops this before the end of the transaction, the site is as new as before. After a kill the next start
 removes the files that are left over.
+
+``check_package`` does the checks of the first step alone and writes nothing.
 """
 
 import hashlib
@@ -18,13 +20,14 @@ import struct
 import zipfile
 import zlib
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from itertools import batched
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from cast.models import NewsletterSettings, Podcast
+from cast.models import Blog, NewsletterSettings, Podcast, TemplateBaseDirectory, get_template_base_dir_choices
 from cast.private_storage import get_private_media_storage
 from django.apps import apps
 from django.conf import settings
@@ -40,7 +43,7 @@ from django.db import DataError, IntegrityError, connection, transaction
 from django.db.models import Field, FileField, ForeignKey, Model
 from django.db.models.sql import InsertQuery
 from django.utils.crypto import get_random_string
-from wagtail.models import CollectionViewRestriction, Page, PageViewRestriction, Revision
+from wagtail.models import CollectionViewRestriction, Page, PageViewRestriction, Revision, Site
 
 from .feed_import import MIN_FREE_BYTES, DownloadedFile, SteadyWriter
 from .management.commands.setup_instance import follow_environment
@@ -63,6 +66,7 @@ from .package_format import (
     packed_fields,
     packed_models,
     path_of,
+    work_directory,
 )
 
 BLOCK = 1024**2
@@ -88,32 +92,66 @@ KEEP_OLD_ADDRESS = {
     *("wagtailforms.formsubmission",),
 }
 
+# A blog can have another theme than the site.
+THEMES = {TemplateBaseDirectory: ["name"], Blog: ["template_base_dir"]}
+
 
 def import_site(package: Path, progress: Progress, *, full_speed: bool = False) -> list[dict[str, str]]:
     """Import the package and return what the customer should know about it."""
     with one_at_a_time("import.lock"):  # the one of import_feed
-        work = Path(settings.DATA_DIR, "import-site")
+        work = work_directory("import-site")
         _clean_up(work)
         _check_new_site()
-        work.mkdir(mode=0o700)
-        try:
-            content = Content(work, _unpack(package, work, progress, full_speed))
-            content.check()
-            _store_files(content, work, progress)
+        with _open_package(package) as archive:
+            content = _first_look(archive, full_speed)
+            work.mkdir(mode=0o700)
             try:
-                with transaction.atomic():
-                    _check_new_site()  # an import takes its time
-                    notes = _replace_rows(content, progress)
-            except (IntegrityError, DataError, ObjectDoesNotExist, MultipleObjectsReturned) as error:
-                raise PackageError("invalid", str(error)) from error
-        finally:
-            _clean_up(work)
+                _read_files(content, progress, work, full_speed)
+                content.check()
+                _store_files(content, work, progress)
+                try:
+                    with transaction.atomic():
+                        _check_new_site()  # an import takes its time
+                        notes = _replace_rows(content, progress)
+                except (IntegrityError, DataError, ObjectDoesNotExist, MultipleObjectsReturned) as error:
+                    raise PackageError("invalid", str(error)) from error
+            finally:
+                _clean_up(work)
         cache.clear()
         return notes
 
 
+def check_package(package: Path, progress: Progress, *, full_speed: bool = False) -> list[dict[str, str]]:
+    """Say whether the import can work, without writing anything."""
+    _check_new_site()
+    # The import itself removes what a killed one left.
+    work = Path(settings.DATA_DIR, "tmp/import-site")
+    left_over = _left_over(work)
+    with _open_package(package) as archive:
+        content = _first_look(archive, full_speed, _size_on_disk(work, left_over))
+        _check_storage(content.files - left_over)
+        _read_files(content, progress)
+        content.check()
+    return _notes_of_package(content)
+
+
+def _first_look(archive: zipfile.ZipFile, full_speed: bool, soon_free: int = 0) -> Content:
+    """What can be said before all of the package is read."""
+    content = Content(archive, _read_manifest(archive))  # refuses other versions
+    _check_theme(content.manifest["theme"])
+    total = sum(file["size"] for file in content.manifest["files"].values())
+    if shutil.disk_usage(settings.DATA_DIR).free + soon_free < total + (0 if full_speed else MIN_FREE_BYTES):
+        raise PackageError("no_space", f"{total} bytes")
+    return content
+
+
+def _check_theme(theme: str | None) -> None:
+    if theme and theme not in dict(get_template_base_dir_choices()):
+        raise PackageError("theme", theme=theme[:50])
+
+
 def _check_new_site() -> None:
-    if Podcast.objects.count() == 0:
+    if not Blog.objects.exists():  # a podcast is one too
         raise PackageError("not_set_up", "run setup_instance first")
     used = [
         model._meta.label_lower
@@ -123,6 +161,8 @@ def _check_new_site() -> None:
     # The start page, the podcast and Wagtail's root, and one version of each of the two.
     if Page.objects.count() > 3 or Revision.objects.count() > 2 or get_user_model().objects.count() > 1:
         used.append("more pages, versions or accounts")
+    if not Podcast.objects.exists():
+        used.append("a blog instead of the podcast")
     if used:
         raise PackageError("not_new", ", ".join(used))
 
@@ -131,12 +171,23 @@ def _check_new_site() -> None:
 # ----------------------------------------------------------------------------
 def _clean_up(work: Path) -> None:
     """Remove what an import left, with the files that it moved if no row of the site names them."""
-    stored = work / "stored.json"
-    if stored.exists():
-        for path in set(json.loads(stored.read_text(encoding="utf-8"))) - _named_files():
-            _storage(path).delete(path.partition("/")[2])
+    for path in _left_over(work):
+        _storage(path).delete(path.partition("/")[2])
     if work.exists():
         shutil.rmtree(work)
+
+
+def _left_over(work: Path) -> set[str]:
+    stored = work / "stored.json"
+    return set(json.loads(stored.read_text(encoding="utf-8"))) - _named_files() if stored.exists() else set()
+
+
+def _size_on_disk(work: Path, stored: set[str]) -> int:
+    places = [path for path in work.rglob("*") if path.is_file()]
+    for path in stored:
+        with suppress(NotImplementedError):  # a bucket
+            places.append(Path(_storage(path).path(path.partition("/")[2])))
+    return sum(place.stat().st_size for place in places if place.exists())
 
 
 def _named_files() -> set[str]:
@@ -154,50 +205,64 @@ def _storage(path: str) -> Any:
     return default_storage if path.startswith("media/") else get_private_media_storage()
 
 
-def _unpack(package: Path, work: Path, progress: Progress, full_speed: bool) -> dict[str, Any]:
-    """Unpack the files while checking them, and return the manifest."""
+@contextmanager
+def _open_package(package: Path) -> Iterator[zipfile.ZipFile]:
     if not zipfile.is_zipfile(package):
         raise PackageError("no_package", str(package))
+    with _damage():
+        archive = zipfile.ZipFile(package)
+    with archive:
+        yield archive
+
+
+@contextmanager
+def _damage() -> Iterator[None]:
     try:
-        with zipfile.ZipFile(package) as archive:
-            entries = {entry.filename: entry for entry in archive.infolist()}
-            manifest = _read_manifest(archive, entries)
-            if len(entries) != len(archive.infolist()) or entries.keys() != manifest["files"].keys() | {MANIFEST}:
-                raise PackageError("damaged", "other files than in the manifest")
-            total = sum(file["size"] for file in manifest["files"].values())
-            if shutil.disk_usage(work).free < total + (0 if full_speed else MIN_FREE_BYTES):
-                raise PackageError("no_space", f"{total} bytes")
-            done = 0
-            for path, file in manifest["files"].items():
-                entry = entries[path]
-                if entry.file_size != file["size"]:
-                    raise PackageError("damaged", f"wrong size: {path}")
-                goal = work / path
-                goal.parent.mkdir(parents=True, exist_ok=True)
-                digest, size = hashlib.sha256(), 0
-                with archive.open(entry) as source, goal.open("xb") as output:
-                    writer = SteadyWriter(output, math.inf if full_speed else None)
-                    while block := source.read(BLOCK):
-                        size += len(block)
-                        if size > file["size"]:
-                            break
-                        digest.update(block)
-                        writer.write(block)
-                        progress("check", done + size, total)
-                    writer.settle()
-                if size != file["size"] or digest.hexdigest() != file["sha256"]:
-                    raise PackageError("damaged", f"wrong content: {path}")
-                done += size
-            return manifest
+        yield
     except FileExistsError as error:
         raise PackageError("damaged", "two names for the same file") from error
     except (zipfile.BadZipFile, zlib.error, struct.error, EOFError, RuntimeError, ValueError) as error:
         raise PackageError("damaged", str(error)) from error
 
 
-def _read_manifest(archive: zipfile.ZipFile, entries: dict[str, zipfile.ZipInfo]) -> dict[str, Any]:
-    """Only what the import needs, with ``files`` by their path."""
-    if MANIFEST not in entries or entries[MANIFEST].file_size > MAX_MANIFEST_BYTES:
+@_damage()
+def _read_files(content: Content, progress: Progress, work: Path | None = None, full_speed: bool = False) -> None:
+    """Compare every file with the manifest, and put the media into the work directory if there is one."""
+    files = content.manifest["files"]
+    done, total = 0, sum(file["size"] for file in files.values())
+    for path, file in files.items():
+        digest, size = hashlib.sha256(), 0
+        goal = work / path if work and path in content.files else None
+        with content.archive.open(path) as source, _writer(goal, full_speed) as write:
+            while block := source.read(BLOCK):
+                size += len(block)
+                if size > file["size"]:
+                    break
+                digest.update(block)
+                write(block)
+                progress("check", done + size, total)
+        if size != file["size"] or digest.hexdigest() != file["sha256"]:
+            raise PackageError("damaged", f"wrong content: {path}")
+        done += size
+
+
+@contextmanager
+def _writer(goal: Path | None, full_speed: bool) -> Iterator[Callable[[bytes], int]]:
+    if goal is None:
+        yield len  # nowhere
+        return
+    goal.parent.mkdir(parents=True, exist_ok=True)
+    with goal.open("xb") as output:
+        writer = SteadyWriter(output, math.inf if full_speed else None)
+        yield writer.write
+        writer.settle()
+
+
+@_damage()
+def _read_manifest(archive: zipfile.ZipFile) -> dict[str, Any]:
+    """Only what the import needs, with ``files`` by their path. The entries are those that it names."""
+    entries = {entry.filename: entry.file_size for entry in archive.infolist()}
+    if MANIFEST not in entries or entries[MANIFEST] > MAX_MANIFEST_BYTES:
         raise PackageError("no_package", "no manifest")
     try:
         manifest = json.loads(archive.read(MANIFEST))
@@ -209,23 +274,33 @@ def _read_manifest(archive: zipfile.ZipFile, entries: dict[str, zipfile.ZipInfo]
         for file in manifest["files"]:
             check_path(file["path"])
             files[file["path"]] = {"size": int(file["size"]), "sha256": str(file["sha256"])}
-        return {
+        found = {
             "files": files,
             "missing": {str(path) for path in manifest["missing"]},
             "migrations": {(app, name) for app, names in manifest["migrations"].items() for name in names},
             "last_keys": {label: int(key) for label, key in manifest["last_keys"].items()},
             "url": str(manifest["site"]["url"]),
             "language": str(manifest["site"]["language"]),
+            "theme": str(manifest["site"]["theme"]),
         }
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
         raise PackageError("damaged", f"manifest: {error!r}") from error
+    if len(entries) != len(archive.infolist()) or entries.keys() != files.keys() | {MANIFEST}:
+        raise PackageError("damaged", "other files than in the manifest")
+    if wrong := [path for path, file in files.items() if entries[path] != file["size"]]:
+        raise PackageError("damaged", f"wrong size: {wrong[0]}")
+    return found
+
+
+def _check_storage(paths: set[str]) -> None:
+    """Perhaps only the database is new. These files would be lost if the import fails."""
+    if there := [path for path in sorted(paths) if _storage(path).exists(path.partition("/")[2])]:
+        raise PackageError("not_new", f"already in the storage: {', '.join(there[:5])}")
 
 
 def _store_files(content: Content, work: Path, progress: Progress) -> None:
     paths = sorted(content.files)
-    # Perhaps only the database is new. These files would be lost if the import fails.
-    if there := [path for path in paths if _storage(path).exists(path.partition("/")[2])]:
-        raise PackageError("not_new", f"already in the storage: {', '.join(there[:5])}")
+    _check_storage(content.files)
     # First the list, then the files: whatever stops this, the next start knows what to remove.
     with (work / "list").open("w", encoding="utf-8") as output:
         json.dump(paths, output)
@@ -245,10 +320,10 @@ def _store_files(content: Content, work: Path, progress: Progress) -> None:
 # ROWS
 # ----------------------------------------------------------------------------
 class Content:
-    """The rows of an unpacked package."""
+    """The rows of a package."""
 
-    def __init__(self, work: Path, manifest: dict[str, Any]) -> None:
-        self.work = work
+    def __init__(self, archive: zipfile.ZipFile, manifest: dict[str, Any]) -> None:
+        self.archive = archive
         self.manifest = manifest
         self.files = {path for path in manifest["files"] if not path.startswith("content/")}
         self.additions = Additions(manifest["migrations"])
@@ -263,6 +338,7 @@ class Content:
         keys: dict[str, set[Any]] = {}
         links: dict[tuple[str, str, str], set[Any]] = defaultdict(set)
         used: set[str] = set()
+        default_sites = 0
         for model in packed_models():
             label = model._meta.label_lower
             keys[label] = set()
@@ -270,6 +346,9 @@ class Content:
                 if row[model._meta.pk.name] in keys[label]:
                     raise PackageError("invalid", f"{label}: twice the same key")
                 keys[label].add(row[model._meta.pk.name])
+                default_sites += model is Site and row["is_default_site"]
+                for name in THEMES.get(model, ()):
+                    _check_theme(row[name])
                 for field in packed_fields(model):
                     value = row[field.name]
                     if isinstance(field, FileField) and value:
@@ -278,6 +357,8 @@ class Content:
                     elif isinstance(field, ForeignKey) and field.db_constraint and value is not None:
                         links[label, field.name, field.remote_field.model._meta.label_lower].add(value)
             self.sizes[label] = len(keys[label])
+        if default_sites != 1:
+            raise PackageError("invalid", f"{default_sites} default sites")
         for (label, name, target), values in links.items():
             if target in keys and not values <= keys[target]:
                 raise PackageError("invalid", f"{label}.{name} leads to nothing")
@@ -290,12 +371,12 @@ class Content:
         fields = packed_fields(model)
         expected = {field.name for field in fields}
         optional = {name for name in expected if (label, name) in self.additions.fields}
-        path = self.work / f"content/{label}.jsonl"
-        if not path.exists():
+        path = f"content/{label}.jsonl"
+        if path not in self.manifest["files"]:
             if self.additions.has_model(model):
                 return
-            raise PackageError("invalid", f"no {path.name}")
-        with path.open("rb") as lines:
+            raise PackageError("invalid", f"no {path}")
+        with self.archive.open(path) as lines:
             number = 0
             while line := lines.readline(MAX_LINE_BYTES + 1):
                 number += 1
@@ -309,7 +390,7 @@ class Content:
                         row = self._with_new_address(row, fields)
                     yield {field.name: self._value(label, field, row, names) for field in fields}
                 except (ValueError, TypeError, ArithmeticError, RecursionError, ValidationError) as error:
-                    raise PackageError("invalid", f"{path.name}, line {number}: {error}") from error
+                    raise PackageError("invalid", f"{path}, line {number}: {error}") from error
 
     def _value(self, label: str, field: Field, row: dict[str, Any], names: Names) -> Any:
         if field.name not in row:
@@ -411,13 +492,19 @@ def _notes(content: Content) -> list[dict[str, str]]:
         for model in (PageViewRestriction, CollectionViewRestriction)
     ]
     counted = {
-        "missing_files": len(content.manifest["missing"]),
         "accounts": get_user_model().objects.count() - 1,
         "closed": sum(closed),
         "newsletter": NewsletterSettings.objects.filter(enabled=True).count(),
         "planned": Page.objects.filter(pk__in=_planned_pages()).count(),
     }
-    notes = [in_both_languages(code, count=count) for code, count in counted.items() if count]
+    return _notes_of_package(content) + [
+        in_both_languages(code, count=count) for code, count in counted.items() if count
+    ]
+
+
+def _notes_of_package(content: Content) -> list[dict[str, str]]:
+    missing = len(content.manifest["missing"])
+    notes = [in_both_languages("missing_files", count=missing)] if missing else []
     if (old := content.manifest["language"]) != settings.LANGUAGE_CODE:
         notes.append(in_both_languages("language", old=old, new=settings.LANGUAGE_CODE))
     return notes
