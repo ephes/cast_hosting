@@ -1,0 +1,15 @@
+{% extends "cast/photos/done.html" %}
+{% load i18n private_site %}
+{# On a private site the family needs a link with which a new device can knock. #}
+{% block content %}
+  {{ block.super }}
+  {% if post.live %}
+    {% invitation_to post as link %}
+    {% if link %}
+      <div class="nice-padding w-mt-6">
+        <h2 class="w-h3">{% translate "Tell your family" %}</h2>
+        {% share_link name=post.get_admin_display_title link=link %}
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

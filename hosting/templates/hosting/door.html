@@ -1,0 +1,142 @@
+{% load i18n %}{% get_current_language as language %}<!doctype html>
+{# For strangers. Nothing of the site may be on this page: no title, no name, no picture. #}
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>{% if state == "waiting" %}{% translate "You have knocked" %}{% elif state == "broken" %}{% translate "Please try again later" %}{% else %}{% translate "A private site" %}{% endif %}</title>
+  {% if state == "waiting" %}<noscript><meta http-equiv="refresh" content="20"></noscript>{% endif %}
+  <style>
+    :root {
+      --wall: #e9f0f4; --ink: #15303d; --quiet: #41606f; --door: #1d6a72; --panel: #15545b; --frame: #fff;
+      --floor: #c9d8df; --light: #ffc94d; --lamp: #9db3bd; --button: #15545b; --on-button: #fff; --field: #fff; --alarm: #9b1c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --wall: #0f1d25; --ink: #eef4f6; --quiet: #b3c6cf; --door: #24767f; --panel: #1a5b62; --frame: #2b414d;
+        --floor: #1a2c36; --lamp: #4a626e; --button: #ffc94d; --on-button: #1d1600; --field: #16272f; --alarm: #ffb4a8;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--wall);
+      color: var(--ink); font: 1.25rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere;
+    }
+    main { flex: 1; width: 100%; max-width: 32rem; margin-inline: auto; padding: 1.5rem 1.25rem 2rem; }
+    svg { display: block; width: 9rem; height: auto; margin: 0 auto 1.25rem; }
+    h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); line-height: 1.15; margin: 0 0 .75rem; letter-spacing: -.01em; }
+    p { margin: 0 0 1rem; }
+    label { display: block; font-weight: 700; margin-block: 1.5rem .4rem; }
+    .hint { font-size: 1.05rem; color: var(--quiet); margin: 0 0 .5rem; }
+    input {
+      width: 100%; min-height: 3.75rem; padding: .5rem 1rem; font: inherit; font-size: 1.5rem; color: inherit;
+      background: var(--field); border: 2px solid var(--quiet); border-radius: .75rem;
+    }
+    button {
+      width: 100%; min-height: 4rem; margin-block-start: 1rem; padding: .5rem 1rem; font: inherit; font-size: 1.5rem; font-weight: 700;
+      color: var(--on-button); background: var(--button); border: 2px solid transparent; border-radius: .75rem; cursor: pointer;
+    }
+    :focus-visible { outline: 4px solid var(--light); outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); }
+    .error { color: var(--alarm); font-weight: 700; margin-block: 0 .5rem; }
+    footer { padding: 1rem 1.25rem 1.5rem; text-align: center; font-size: 1.05rem; color: var(--quiet); }
+    footer a { color: inherit; display: inline-block; padding: .6rem .25rem; text-underline-offset: .2em; }
+    .glow { opacity: 0; }
+    .waiting .glow, .welcome .glow { opacity: 1; }
+    .waiting .lamp, .welcome .lamp { fill: var(--light); }
+    @media (prefers-reduced-motion: no-preference) {
+      .waiting .knock { animation: knock 3s ease-out infinite; }
+      @keyframes knock { 0%, 12%, 24% { transform: none; } 6%, 18% { transform: translateX(-2.5px); } }
+      .waiting .glow { animation: glow 3s ease-in-out infinite; }
+      @keyframes glow { 50% { opacity: .45; } }
+    }
+    @media (max-height: 30rem) { svg { width: 5rem; } }
+    @media (forced-colors: active) { svg { display: none; } button { border-color: ButtonText; } }
+  </style>
+</head>
+<body class="{{ state }}">
+  <main>
+    <svg viewBox="0 0 160 150" aria-hidden="true" focusable="false">
+      <rect y="138" width="160" height="4" rx="2" fill="var(--floor)"/>
+      <path class="glow" d="M36 138h88l22 12H14z" fill="var(--light)"/>
+      <circle class="glow" cx="140" cy="42" r="17" fill="var(--light)" fill-opacity=".35"/>
+      <path class="lamp" d="M133 36a7 7 0 0 1 14 0v11h-14z" fill="var(--lamp)"/>
+      <path d="M32 138V46a48 44 0 0 1 96 0v92z" fill="var(--frame)"/>
+      {% if state == "welcome" %}
+        <path d="M39 138V47a41 38 0 0 1 82 0v91z" fill="var(--light)"/>
+        <path d="M39 138V47a41 38 0 0 1 30-36v136z" fill="var(--door)"/>
+        <circle cx="62" cy="84" r="3.5" fill="var(--light)"/>
+      {% else %}
+        <g class="knock">
+          <path d="M39 138V47a41 38 0 0 1 82 0v91z" fill="var(--door)"/>
+          <path d="M51 74V49a29 27 0 0 1 58 0v25z" fill="var(--panel)"/>
+          <rect x="51" y="84" width="58" height="42" rx="2" fill="var(--panel)"/>
+          <circle cx="114" cy="80" r="3.5" fill="var(--light)"/>
+        </g>
+      {% endif %}
+    </svg>
+    {% if state == "knock" %}
+      <h1>{% translate "Who are you?" %}</h1>
+      <p>{% translate "This site is private. Write your name and knock. When somebody has let you in, you can see everything." %}</p>
+      <form method="post">
+        <label for="name">{% translate "Your name" %}</label>
+        {% if no_name %}<p class="error" id="name-error">{% translate "Please write your name." %}</p>{% endif %}
+        <p class="hint" id="name-hint">{% translate "So that we recognise you, such as Grandma Inge." %}</p>
+        <input id="name" name="name" type="text" maxlength="40" required autocomplete="name" autocapitalize="words" enterkeyhint="go" aria-describedby="{% if no_name %}name-error {% endif %}name-hint"{% if no_name %} aria-invalid="true" autofocus{% endif %}>
+        <button type="submit">{% translate "Knock" %}</button>
+      </form>
+    {% elif state == "waiting" %}
+      <h1>{% translate "You have knocked" %}</h1>
+      <p>{% blocktranslate %}Hello {{ name }}! As soon as somebody lets you in, it goes on here by itself.{% endblocktranslate %}</p>
+      <p>{% translate "You can also close this page and tap on the link again later." %}</p>
+      <p>{% translate "Does it take long? Then call or write that you have knocked." %}</p>
+      <script>
+        (() => {
+          let asking = false;
+          const ask = async () => {
+            if (asking || document.hidden) return;
+            asking = true;
+            try {
+              const answer = await fetch(location.href, { cache: "no-store" });
+              if (answer.status < 500 && answer.headers.get("X-Door") !== "waiting") location.reload();
+            } catch {} // no connection at the moment
+            asking = false;
+          };
+          setInterval(ask, 5000);
+          document.addEventListener("visibilitychange", ask);
+        })();
+      </script>
+    {% elif state == "full" %}
+      <h1>{% translate "Please try again later" %}</h1>
+      <p>{% translate "Too many people are knocking at the moment. Tell the person who invited you." %}</p>
+    {% elif state == "broken" %}
+      <h1>{% translate "Please try again later" %}</h1>
+      <p>{% translate "Something does not work here at the moment." %}</p>
+    {% elif state == "welcome" %}
+      <h1>{% translate "How nice that you are here!" %}</h1>
+      <p>{% translate "This link lets you in. After that this device is known, and you can use every link to this site." %}</p>
+      <form method="post">{% csrf_token %}<button type="submit">{% translate "Come in" %}</button></form>
+    {% elif state == "used" %}
+      <h1>{% translate "This link no longer works" %}</h1>
+      <p>{% translate "It lets somebody in only once and for one week. Please ask for a new one." %}</p>
+    {% else %}
+      <h1>{% translate "This site is private" %}</h1>
+      {% if old_link %}
+        <p>{% translate "This link no longer works. Please ask for a new one." %}</p>
+      {% else %}
+        <p>{% translate "Are you invited? Then tap on the newest link that you got." %}</p>
+      {% endif %}
+    {% endif %}
+  </main>
+  {% if state == "knock" or state == "welcome" %}
+    <script>
+      // The answer to a first tap brings the key. After a second tap the browser would drop it.
+      let sent = false;
+      addEventListener("submit", (event) => { if (sent) event.preventDefault(); sent = true; });
+      addEventListener("pageshow", () => { sent = false; }); // back from the next page
+    </script>
+  {% endif %}
+  {% if login %}<footer>{% translate "Is this your site?" %} <a href="{{ login }}">{% translate "Sign in" %}</a></footer>{% endif %}
+</body>
+</html>

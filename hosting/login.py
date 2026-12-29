@@ -33,9 +33,11 @@ def pdcst_login(request: HttpRequest) -> HttpResponse:
     # The oldest superuser is the account that setup_instance created.
     editor = get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("pk").first()
     if editor is None or not _redeem(request.GET.get("token", "")):
-        return HttpResponseForbidden(
+        response = HttpResponseForbidden(
             gettext("This link has expired or was already used. Please open the editor again.")
         )
+        response.for_strangers = True  # type: ignore[attr-defined] - also on a private site
+        return response
     login(request, editor, backend="django.contrib.auth.backends.ModelBackend")
     return HttpResponseRedirect(reverse("wagtailadmin_home"))
 

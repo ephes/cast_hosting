@@ -39,6 +39,7 @@ from wagtail.users.models import UserProfile
 
 import hosting
 from hosting import package_format, site_export, site_import
+from hosting.models import Device, Guest, SiteAccess
 from hosting.package_format import LEFT_OUT, OF_THE_SERVER, PACKED, TEXTS, PackageError, packed_models
 from hosting.site_export import export_site
 from hosting.site_import import check_package, import_site
@@ -899,6 +900,58 @@ def test_only_a_new_site_takes_a_package(package, the_site, client, settings):
     before = the_site()
     refused_as(package, "not_new")
     assert the_site() == before
+
+
+# A PRIVATE SITE
+# ----------------------------------------------------------------------------
+@pytest.fixture
+def private_package(package, tmp_path) -> Path:
+    changed = Changed(package)
+    changed.rows("hosting.siteaccess", lambda rows: rows[0].update(private=True))
+    changed.write(tmp_path / "private.zip")
+    return tmp_path / "private.zip"
+
+
+def test_a_private_site_stays_private(private_package, the_site, monkeypatch):
+    store, seen = site_import._store_files, []
+
+    def look_while_storing(*args):
+        store(*args)
+        seen.append(guest_of(ADDRESS).get("/media/cast_audio/folge-1.mp3").status_code)
+
+    monkeypatch.setattr(site_import, "_store_files", look_while_storing)
+    notes = put(private_package)
+    assert any(note["en"].startswith("The site is private.") for note in notes)
+    assert seen == [403]  # also while no row knows yet whose file it is
+    guest = guest_of(ADDRESS)
+    for address in ("/", "/show/folge-eins/", "/media/cast_audio/folge-1.mp3", "/show/feed/podcast/mp3/rss.xml"):
+        assert guest.get(address).status_code == 403
+    access = SiteAccess.current()
+    assert len(access.knock_key) == 32
+    assert guest.get(f"/?invite={access.knock_key}").status_code == 200
+    assert not Guest.objects.exists() and not Device.objects.exists()
+
+
+def test_a_failed_import_opens_the_door_again(private_package, the_site, monkeypatch):
+    before = the_site()
+    monkeypatch.setattr(site_import, "call_command", lambda *_, **__: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        put(private_package)
+    assert the_site() == before
+
+
+def test_a_site_that_is_closed_before_the_import_does_not_open(package, the_site):
+    SiteAccess.switch(private=True)
+    put(package)
+    assert SiteAccess.current().private and len(SiteAccess.current().knock_key) == 32
+
+
+def test_no_private_site_with_its_files_in_a_bucket(private_package, the_site, settings):
+    settings.MEDIA_STORAGE = "s3"
+    for take in (put, lambda path: check_package(path, lambda *_: None)):
+        with pytest.raises(PackageError) as error:
+            take(private_package)
+        assert error.value.code == "private"
 
 
 def test_files_that_are_already_there_stay(package, the_site):

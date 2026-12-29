@@ -11,6 +11,8 @@ from django.urls import reverse
 from wagtail.coreutils import get_dummy_request
 from wagtail.models import Site
 
+from hosting.models import SiteAccess
+
 
 class Command(BaseCommand):
     help = "Print the addresses of all feeds that everybody can read, as one line of JSON. See docs/deployment.md."
@@ -18,7 +20,8 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         request = get_dummy_request(site=Site.objects.get(is_default_site=True))
         shows = []
-        for page in Blog.objects.live().order_by("path"):
+        pages = Blog.objects.none() if SiteAccess.current().private else Blog.objects.live().order_by("path")
+        for page in pages:
             try:
                 show = get_site_specific_unrestricted_page_or_404(Blog, request, slug=page.slug).specific
             except Http404:  # what the feeds say too

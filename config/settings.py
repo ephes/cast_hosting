@@ -49,6 +49,9 @@ if _site.scheme == "https":
     # sends them here too. It accepts a __Host- name only from this very host.
     SESSION_COOKIE_NAME = "__Host-sessionid"
     CSRF_COOKIE_NAME = "__Host-csrftoken"
+    GUEST_COOKIE_NAME = "__Host-guest"
+else:
+    GUEST_COOKIE_NAME = "guest"
 
 # LOGIN FROM THE MANAGEMENT SITE
 # ----------------------------------------------------------------------------
@@ -89,6 +92,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Before everything that knows a page of the site, first of all the cache. In front of it are only static files.
+    "hosting.private_site.door",
     # Before everything that looks at the visitor.
     "guestcache.middleware.GuestCache",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -184,6 +189,8 @@ GUESTCACHE = {
     "ENABLED": env.bool("GUESTCACHE", default=True),
     "MAX_BYTES": 16 * 1024 * 1024,
     "VIEWS": DJANGO_CAST["VIEWS"] | {"home"},
+    # Of a site that was private once. As long as it is, nothing comes out of the cache or gets into it.
+    "IGNORED_COOKIES": {GUEST_COOKIE_NAME},
 }
 if GUESTCACHE["ENABLED"]:
     # django-cast's own feed cache of five minutes would hand on outdated feeds.

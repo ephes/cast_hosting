@@ -336,14 +336,15 @@ def test_number_of_queries_does_not_grow(podcast, guest, django_assert_max_num_q
             PageViewRestriction.objects.create(page=episode, restriction_type=PageViewRestriction.LOGIN)
     rendition = image.get_rendition("width-10")
     guest.get(audio.mp3.url), guest.get(image.file.url)  # fill the register of the content types
+    switch = 1  # whether the site is private
     for address, most in ((audio.mp3.url, 6), (rendition.url, 9), (image.file.url, 9)):
-        with django_assert_max_num_queries(most):
+        with django_assert_max_num_queries(switch + most):
             assert guest.get(address, headers={"range": "bytes=0-1"}).status_code == 206
 
     Episode.objects.update(live=False)
     page = 5  # queries for the look of the answer, two of them for its footer
     for address, most in ((audio.mp3.url, 3 + page), (image.file.url, 6 + page)):
-        with django_assert_max_num_queries(most):
+        with django_assert_max_num_queries(switch + most):
             assert guest.head(address).status_code == 404
 
 

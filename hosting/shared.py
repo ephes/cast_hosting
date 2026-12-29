@@ -58,6 +58,7 @@ def warm_up(client: Client) -> None:
         reverse("wagtailimages:index"),
         reverse("wagtailimages:add_multiple"),
         reverse("wagtailusers_users:index"),
+        reverse("private_site"),
     ]
     for language in ("de", "en"):
         with translation.override(language):

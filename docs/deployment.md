@@ -112,7 +112,7 @@ prints the feeds that everybody can read as one line of JSON, for a management s
 ```
 
 `kind` is `podcast` or `blog`; a site can have several of both, or none. The first of the `feeds` is the one for podcast directories. The list is
-empty as long as the podcast has no published episode with an audio. What is offline or closed is missing.
+empty as long as the podcast has no published episode with an audio, and for a [private site](#a-private-site). What is offline or closed is missing.
 
 ## Move a podcast here
 
@@ -274,7 +274,7 @@ With SQLite every worker or thread keeps its database connection open, so their 
 to be fixed, as in the command above. An ASGI server or one that starts threads on demand
 would open more and more connections.
 
-With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`.
+With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`, the one of a guest of a private site `__Host-guest`.
 Browsers take such a name only from the host itself, so sites below one common domain cannot
 plant cookies for each other. After the change from the earlier names everybody signs in once
 more.
@@ -308,6 +308,41 @@ passed, so a run that was missed is made up for by the next one. It may run whil
 episode then shows the planned date and time, on the site and in the feed, unless somebody chose another
 date for it. Drafts from before django-cast's migration `0105` keep the date they have: after that update
 look at the date of those that are planned already.
+
+## A private site
+
+A family blog, for example. Under **Settings → Private site** the customer closes the site for everybody whom they have not let in
+(`hosting/private_site.py`, `hosting/guests.py`). It is off at first, nothing has to be set up on the server, and a site that never uses
+it works as before, with one more query for each request.
+
+- **The link for the family** is any address of the site with `?invite=<key>`. Whoever opens it enters a name and knocks; it allows
+  nothing else. The page waits and goes on by itself when an editor has said yes. At most 20 can wait, and who was not answered
+  within 30 days has to knock again. A new link ends the old one.
+- **A device** that is let in gets a cookie with a random key for one year, which begins again with every visit. The database has only the
+  hash. Removing a device or a person works with the next request, for files too.
+- **A personal link** (`/welcome/<key>/`) lets one person in without waiting, once and within a week. Only its button uses it up, because chats and mail
+  programs open links on their own.
+- **Editors** come in with their login for the CMS. The login page, the [login without a password](#login-without-a-password), and
+  `/health/` answer everybody, so nobody can lock themselves out. Other accounts than superusers need the permission "Can change private
+  site" to let people in.
+- **Programs** with an access of their own still reach the editor API, and nothing else.
+
+Everybody else gets the same page with status 403 for every address, whether there is something or not: pages, search, feeds, APIs, media,
+documents, error pages. It says nothing about the site, so chats and search engines have nothing to show. Podcast apps get nothing either: a podcast
+for the public cannot be private, and `feed_addresses` prints an empty list. Links in newsletters lead to the closed door, also those to unsubscribe:
+switch the newsletter off first.
+
+The door stands in front of the cache for guests. On a private site nothing comes out of the cache or gets into it, and all answers have
+`Cache-Control: private` and `X-Robots-Tag: noindex`. Browsers may keep pictures but ask each time. The reverse proxy must not keep answers
+against these headers. Its log has the personal links; they are used up or end after a week.
+
+It needs `MEDIA_STORAGE=local`: everybody can load a file in a bucket who knows its address, so the CMS does not offer the switch there. What was
+public before may have been stored by others. No mail tells the editors that somebody is knocking; the start page and the menu of the CMS do.
+
+A check from outside must ask for `/health/`, because `/` answers 403.
+
+**Going back to an earlier version opens every private site**, because that version knows no door. Take such a site offline first, or close it
+in the reverse proxy. `migrate hosting 0002` deletes the switch, the people and their devices.
 
 ## Transcripts
 

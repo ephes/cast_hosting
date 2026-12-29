@@ -7,6 +7,8 @@ from cast.models import Episode, Podcast
 from cast.models.index_pages import normalized_itunes_categories
 from cast.views.feed import get_podcast_feed_urls
 from django.conf import settings
+from django.contrib.auth.models import Permission
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.templatetags.static import static
 from django.urls import URLPattern, reverse
@@ -17,8 +19,8 @@ from wagtail.admin.action_menu import ActionMenuItem
 from wagtail.admin.menu import Menu, MenuItem, SubmenuMenuItem
 from wagtail.admin.ui.components import Component
 
-from . import program_access
-from .models import FooterPage
+from . import guests, program_access
+from .models import FooterPage, SiteAccess
 
 
 class FirstStepsPanel(Component):
@@ -110,12 +112,17 @@ class AccountPanel(Component):
 
 @hooks.register("construct_homepage_panels")
 def add_first_steps(request: HttpRequest, panels: list[Component]) -> None:
+    private = SiteAccess.current().private
+    if private and request.user.has_perm(guests.MANAGE) and (waiting := guests.waiting_devices()):
+        panels.append(guests.KnockingPanel(waiting))
     if not request.user.is_superuser:  # the customer; others may lack a right that one of the steps needs
         return
     if settings.ACCOUNT_URL:
         panels.append(AccountPanel())
     if podcast := Podcast.objects.live().first():
-        panels += [FirstStepsPanel(podcast), PodcastAppsPanel(podcast)]
+        panels.append(FirstStepsPanel(podcast))
+        if not private:  # else no app gets the feed
+            panels.append(PodcastAppsPanel(podcast))
     if drafts := list(FooterPage.objects.not_live().order_by("path")):
         panels.append(FooterPagesPanel(drafts))
 
@@ -137,7 +144,7 @@ def publish_first(menu_items: list[ActionMenuItem], request: HttpRequest, contex
 
 
 # What an episode or a post needs, by the names of the menu items, which stay the same in every language.
-MAIN_MENU = {"explorer", "photos", "audio", "images", "settings"}
+MAIN_MENU = {"explorer", "photos", "audio", "images", "private-site", "settings"}
 
 
 @hooks.register("construct_main_menu", order=1000)  # after everything that adds or removes an item
@@ -151,8 +158,24 @@ def move_the_rest_to_more(request: HttpRequest, menu_items: list[MenuItem]) -> N
 
 
 @hooks.register("register_admin_urls")
-def program_access_urls() -> list[URLPattern]:
-    return program_access.urlpatterns
+def own_urls() -> list[URLPattern]:
+    return [*program_access.urlpatterns, *guests.urlpatterns]
+
+
+@hooks.register("register_permissions")
+def private_site_permission() -> QuerySet[Permission]:
+    """For the form of a group, so that a second account can let people in too."""
+    return Permission.objects.filter(content_type__app_label="hosting", codename="change_siteaccess")
+
+
+@hooks.register("register_admin_menu_item")
+def private_site_menu_item() -> MenuItem:
+    return guests.PrivateSiteMenuItem(main=True)
+
+
+@hooks.register("register_settings_menu_item")
+def private_site_settings_item() -> MenuItem:
+    return guests.PrivateSiteMenuItem(main=False)
 
 
 @hooks.register("register_settings_menu_item")

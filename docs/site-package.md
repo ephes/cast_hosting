@@ -83,6 +83,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | pages with drafts, versions, planned dates, tags, categories, seasons and people | `wagtailcore.page`, `.revision`, `cast.homepage`, `.blog`, `.podcast`, `.post`, `.episode`, `.season`, `.postcategory`, `.posttag`, `.episodecontributor`, `.post_images`, `.post_videos`, `.post_gallery_images`, `.post_audios`, `.post_categories`, `taggit.tag`, `.taggeditem`, `wagtailredirects.redirect`, `wagtailforms.formsubmission` |
 | identity of the episodes for podcast apps (GUID) | `uuid` in `cast.post`, `external_guid` in `cast.episode` |
 | pages in the footer, such as the legal notice | `hosting.footerpage` |
+| whether the site is [private](deployment.md#a-private-site) | `hosting.siteaccess` |
 | audio, chapters, transcripts | `cast.audio`, `.chaptermark`, `.transcript`, `.transcriptspeakermapping`, `.transcriptglossaryterm` |
 | images, cover, video, documents | `wagtailimages.image`, `cast.itunesartwork`, `.video`, `wagtaildocs.document`, `wagtailcore.collection` |
 | people | `cast.contributor`, `.contributorlink`, `.contributorvoicereference` |
@@ -99,6 +100,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | passwords of accounts | the owner has the account of the new site, see below; all others need a new password |
 | passwords of protected pages and collections | they stay closed, with a random password, until somebody sets a new one |
 | access key for the transcription service, [access for programs](programs.md) and its history | have to be entered or made again |
+| who may see a private site, their devices and links, and the key in the link for the family | the site stays private and has a new link; everybody knocks again |
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
 | jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
@@ -129,6 +131,9 @@ All other values arrive as they were.
   that `setup_instance` created, so the known login works. Another account with the same user name gets its
   number as an ending.
 - **Language:** that of the new site (`DJANGO_LANGUAGE_CODE`), so create it with `site.language`.
+- **Private site:** stays private, also while the import runs: it closes the new site before the first file is there and opens it again
+  only if the import fails. After a kill it stays closed until somebody opens it in the CMS. A new site that was closed before the import
+  stays closed, whatever the package says.
 - **Newsletter:** switched off, or two sites would write to the same people. Switch it on when the old
   site no longer sends.
 
@@ -144,7 +149,7 @@ A package is refused, and nothing changed, if one of these is not true. `import_
 2. The entries are exactly those in `files`, each once, with the right size and SHA-256.
 3. Every path is relative and starts with `content/`, `media/` or `private/`; it has no empty part, `.`, `..`,
    backslash or control character.
-4. The schema fits, see below, and the new site has the themes that the package uses.
+4. The schema fits, see below, and the new site has the themes that the package uses. A private site needs `MEDIA_STORAGE=local`.
 5. There is enough free space for all files of the package.
 6. Every row has the fields of its model with valid values, each primary key exists once, and each link leads to a
    row of the package. Exactly one row of `wagtailcore.site` is the default site.
@@ -235,6 +240,7 @@ the command was stopped from outside.
 | `not_new` | import | a new site, also with new storage; after a run without a result line it means that this one was finished |
 | `no_package`, `damaged` | import | upload again |
 | `invalid` | import | new export; look into the log, because an export should never make such a package |
+| `private` | import | the site keeps its files in a bucket, where everybody can load them: take a site with `MEDIA_STORAGE=local` |
 | `theme` | import | another theme in the old site and a new export, or install the theme here |
 | `newer` | import | update this site, then again |
 | `older` | import | see [Older and newer packages](#older-and-newer-packages) |

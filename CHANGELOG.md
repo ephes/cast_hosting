@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A site can be private, for a family blog. Under "Settings → Private site" the customer closes it: nobody gets anything any more, no
+  page, picture, feed or title, except for the editors and the people they let in. These need no account and no password. They open
+  a link from the family group, enter their name and knock; one yes, and their device is known for a year from its last visit. People and devices can
+  be removed one by one, with effect at once. A personal link lets somebody in without knocking, once and within a week. Off at first; a
+  public site works as before. Needs `migrate` (`hosting.0003`) and `collectstatic`. A private site stays private in a package of
+  `export_site`; its guests, their devices and links are not in it. Older versions refuse packages of this one. Not with
+  `MEDIA_STORAGE=s3`. **An earlier version shows a private site to everybody**: take it offline before going back. See "A private site" in `docs/deployment.md`.
 - **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
   take several photos at once. django-cast of 2026-12-29, night: needs `migrate` (`cast.0111`) and `collectstatic`. Before
   going back to an earlier version run `migrate cast 0110`. Nothing of what the page remembers about uploads is in the package of

@@ -1,0 +1,135 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags private_site %}
+{% block titletag %}{% translate "Private site" %}{% endblock %}
+{% block extra_css %}
+  {{ block.super }}
+  <style>
+    .doorway { max-width: 50rem; font-size: 1rem; line-height: 1.5; }
+    .doorway section { margin-block-end: 3rem; }
+    .doorway ul { list-style: none; padding: 0; margin: 0; }
+    .doorway li { padding-block: 1rem; border-top: 1px solid var(--w-color-border-furniture); overflow-wrap: anywhere; }
+    .doorway .buttons { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block-start: .75rem; }
+    .doorway .buttons form { display: contents; }
+    .doorway .button { min-height: 2.75rem; margin-inline: 0; }
+    .doorway .device { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding-block: .25rem; }
+    .doorway select, .doorway input[type=text] { width: auto; min-width: 12rem; max-width: 100%; }
+    .doorway [data-controller~="w-clipboard"] input[type=text] { width: 100%; }
+    .doorway summary { display: list-item; list-style: disclosure-closed inside; cursor: pointer; padding-block: .75rem; font-weight: 600; }
+    .doorway [open] > summary { list-style-type: disclosure-open; }
+  </style>
+{% endblock %}
+{% block content %}
+  {% translate "Private site" as title %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="lock" only %}
+  <div class="nice-padding doorway">
+  {% if not private %}
+    <section>
+      <p>{% translate "Everybody can see your site at the moment. On a private site only people whom you have let in see your posts and pictures. Nobody needs a password for it." %}</p>
+      <ol style="padding-inline-start: 1.5rem">
+        <li style="padding: .25rem 0; border: 0">{% translate "You send a link to your family." %}</li>
+        <li style="padding: .25rem 0; border: 0">{% translate "Grandma taps on it, enters her name and knocks." %}</li>
+        <li style="padding: .25rem 0; border: 0">{% translate "You say yes once. From then on every link opens at once for her." %}</li>
+      </ol>
+      {% if possible %}
+        {% if has_podcast %}<div class="help-block help-warning">{% icon name="warning" %}<b>{% translate "Not for a podcast that everybody shall hear:" %}</b> {% translate "podcast apps, Apple Podcasts and Spotify get nothing more from a private site, and subscribers hear no new episodes. Your posts and episodes stay, and when you open the site again, everything is as before." %}</div>{% endif %}
+        <p>{% translate "What was public until now may already have been stored by search engines and other people." %}</p>
+        <form action="{% url "private_site_close" %}" method="post">{% csrf_token %}<button type="submit" class="button">{% translate "Make the site private" %}</button></form>
+      {% else %}
+        <div class="help-block help-warning">{% icon name="warning" %}{% translate "That is not possible here: this site keeps its pictures where everybody can load them." %}</div>
+      {% endif %}
+    </section>
+  {% else %}
+    {% if waiting %}
+      <section aria-labelledby="waiting">
+        <h2 id="waiting" class="w-h3">{% translate "Somebody is knocking" %}</h2>
+        <ul>
+          {% for device in waiting %}
+            <li>
+              <b>{{ device.name }}</b><br>
+              {{ device.kind|default:_("Unknown device") }}, {% blocktranslate with date=device.created_at|date:"SHORT_DATETIME_FORMAT" %}knocked on {{ date }}{% endblocktranslate %}
+              {% if device.same_name %}
+                <br>{% blocktranslate with name=device.same_name.name %}{{ name }} is already in{% endblocktranslate %}{% for other in device.same_name.devices.all %}{% if forloop.first %}: {% else %}; {% endif %}{{ other.kind|default:_("Unknown device") }}, {% blocktranslate with date=other.seen_at|date:"SHORT_DATE_FORMAT" %}last here on {{ date }}{% endblocktranslate %}{% endfor %}.
+                {% translate "If in doubt, ask before you say yes." %}
+              {% endif %}
+              <div class="buttons">
+                <form action="{% url "private_site_let_in" device.pk %}" method="post">
+                  {% csrf_token %}
+                  {% if guests %}
+                    <label>{% translate "Who is it?" %}<br>
+                      <select name="guest">
+                        <option value="">{% translate "A new person" %}</option>
+                        {% for guest in guests %}<option value="{{ guest.pk }}"{% if device.same_name.pk == guest.pk %} selected{% endif %}>{{ guest.name }}</option>{% endfor %}
+                      </select>
+                    </label>
+                  {% endif %}
+                  <button type="submit" class="button" aria-label="{% blocktranslate with name=device.name %}Yes, let {{ name }} in{% endblocktranslate %}">{% translate "Yes, let in" %}</button>
+                </form>
+                <form action="{% url "private_site_refuse" device.pk %}" method="post">{% csrf_token %}<button type="submit" class="button button-secondary no" aria-label="{% blocktranslate with name=device.name %}No, do not let {{ name }} in{% endblocktranslate %}">{% translate "No" context "knocking" %}</button></form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if waiting|length > 2 %}
+          <form action="{% url "private_site_refuse_all" %}" method="post">{% csrf_token %}<button type="submit" class="button button-secondary no">{% translate "No to all of them" %}</button></form>
+          <p style="margin-block-start: .75rem">{% translate "Do you know none of them? Then make a new link below." %}</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section aria-labelledby="family-link">
+      <h2 id="family-link" class="w-h3">{% translate "The link for your family" %}</h2>
+      <p>{% translate "Send it to your family group. Whoever has it can only knock. Until you say yes, nobody sees anything, not even the title." %}</p>
+      {% translate "whole site" as name %}{% share_link name=name link=link %}
+      {% if posts %}
+        <details>
+          <summary>{% translate "Links to your newest posts" %}</summary>
+          <ul>{% for post, post_link in posts %}<li><b>{{ post.title }}</b>{% share_link name=post.title link=post_link %}</li>{% endfor %}</ul>
+        </details>
+      {% endif %}
+      <p>{% translate "Has the link got into the wrong hands?" %} <a href="{% url "private_site_renew" %}">{% translate "Make a new link" %}</a></p>
+    </section>
+
+    <section aria-labelledby="guests">
+      <h2 id="guests" class="w-h3">{% translate "Who can see your site" %}</h2>
+      <p>{% translate "You yourself always come in with your login for the CMS." %}</p>
+      <ul>
+        {% for guest in guests %}
+          <li>
+            <b>{{ guest.name }}</b>
+            {% for device in guest.devices.all %}
+              <div class="device">
+                <span>{{ device.kind|default:_("Unknown device") }}, {% blocktranslate with date=device.seen_at|date:"SHORT_DATE_FORMAT" %}last here on {{ date }}{% endblocktranslate %}</span>
+                <a href="{% url "private_site_remove_device" device.pk %}" aria-label="{% blocktranslate with name=guest.name device=device.kind|default:_("Unknown device") %}Remove the device {{ device }} of {{ name }}{% endblocktranslate %}">{% translate "Remove device" %}</a>
+              </div>
+            {% empty %}
+              <div class="device">{% translate "No device yet" %}</div>
+            {% endfor %}
+            <div class="buttons">
+              <form action="{% url "private_site_link" guest.pk %}" method="post">{% csrf_token %}<button type="submit" class="button button-secondary" aria-label="{% blocktranslate with name=guest.name %}New personal link for {{ name }}{% endblocktranslate %}">{% translate "New personal link" %}</button></form>
+              <a class="button button-secondary no" href="{% url "private_site_remove_guest" guest.pk %}" aria-label="{% blocktranslate with name=guest.name %}Remove {{ name }}{% endblocktranslate %}">{% translate "Remove" %}</a>
+            </div>
+          </li>
+        {% empty %}
+          <li>{% translate "Nobody yet." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section aria-labelledby="personal-link">
+      <h2 id="personal-link" class="w-h3">{% translate "If knocking does not work" %}</h2>
+      <p>{% translate "Is somebody not in your family group, or on the phone with you because nothing works? A personal link lets this person in without waiting. It works once and for one week." %}</p>
+      <form action="{% url "private_site_add_guest" %}" method="post" class="buttons">
+        {% csrf_token %}
+        <label>{% translate "Name of the person" %}<br><input type="text" name="name" maxlength="40" required autocomplete="off"></label>
+        <button type="submit" class="button button-secondary">{% translate "Make a personal link" %}</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="open-site">
+      <h2 id="open-site" class="w-h3">{% translate "Open the site again" %}</h2>
+      <p>{% translate "As long as your site is private, search engines, podcast apps and previews in chats get nothing of it." %}</p>
+      <a class="button button-secondary" href="{% url "private_site_open" %}">{% translate "Open for everybody" %}</a>
+    </section>
+  {% endif %}
+  </div>
+{% endblock %}

@@ -57,6 +57,13 @@ to the address of the podcast. With Vue, React and Svelte the links of the page 
 
 **Post photos** in the menu makes a post of many photos at once, also on a phone: choose the photos, write a few words, publish.
 
+## A site for the family alone
+
+Under **Settings → Private site** you close the site for everybody whom you have not let in. You send one link to your family group.
+Grandma taps on it, enters her name and knocks; you say yes once under **Private site**, and from then on every link opens at once for
+her. The page lists all people and their devices, and you can remove each of them. If knocking does not work, make a personal link, which
+lets one person in without waiting, once. Podcast apps get nothing from a private site. [More about it](docs/deployment.md#a-private-site)
+
 ## Let a program write drafts
 
 A program that prepares episodes can put them on the site with audio, chapters, transcript and texts. Under **Settings →

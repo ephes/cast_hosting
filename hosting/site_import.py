@@ -71,7 +71,7 @@ from wagtail.models import (
 
 from .feed_import import MIN_FREE_BYTES, DownloadedFile, SteadyWriter
 from .management.commands.setup_instance import follow_environment
-from .models import FooterPage
+from .models import FooterPage, SiteAccess, new_key
 from .package_format import (
     FORMAT,
     FORMAT_VERSION,
@@ -111,6 +111,7 @@ IN_A_NEW_SITE = {
     *("wagtailcore.pagesubscription", "wagtailcore.revision", "wagtailcore.site", "wagtailusers.userprofile"),
     *("wagtailcore.workflow", "wagtailcore.workflowpage", "wagtailcore.workflowtask", "wagtailcore.task"),
     *("wagtailcore.groupapprovaltask", "wagtailcore.groupapprovaltask_groups", "hosting.footerpage"),
+    "hosting.siteaccess",
 }
 
 # Words of visitors, proofs and history stay as they are, also when they name the old address.
@@ -136,13 +137,14 @@ def import_site(package: Path, progress: Progress, *, full_speed: bool = False) 
             try:
                 _read_files(content, progress, work, full_speed)
                 content.check()
-                _store_files(content, work, progress)
-                try:
-                    with transaction.atomic():
-                        _check_new_site()  # an import takes its time
-                        notes = _replace_rows(content, progress)
-                except (IntegrityError, DataError, ObjectDoesNotExist, MultipleObjectsReturned) as error:
-                    raise PackageError("invalid", str(error)) from error
+                with _closed_door(content.private, work):
+                    _store_files(content, work, progress)
+                    try:
+                        with transaction.atomic():
+                            _check_new_site()  # an import takes its time
+                            notes = _replace_rows(content, progress)
+                    except (IntegrityError, DataError, ObjectDoesNotExist, MultipleObjectsReturned) as error:
+                        raise PackageError("invalid", str(error)) from error
             finally:
                 _clean_up(work)
         cache.clear()
@@ -153,6 +155,25 @@ def import_site(package: Path, progress: Progress, *, full_speed: bool = False) 
             logger.exception("The smaller pictures could not be made; run sync_renditions.")
             complete = False
         return notes if complete else [*notes, in_both_languages("pictures")]
+
+
+@contextmanager
+def _closed_door(private: bool, work: Path) -> Iterator[None]:
+    """Close the site before the first file of a private one is there: nobody knows yet whose picture it is.
+
+    Only an error opens it again. After a kill it stays closed until the editors open it.
+    """
+    before = SiteAccess.current()
+    if not private or before.private:
+        yield
+        return
+    SiteAccess.switch(private=True)
+    try:
+        yield
+    except BaseException:
+        _clean_up(work)
+        SiteAccess.objects.filter(pk=1).delete() if before._state.adding else before.save()
+        raise
 
 
 def check_package(package: Path, progress: Progress, *, full_speed: bool = False) -> list[dict[str, str]]:
@@ -385,6 +406,7 @@ class Content:
         self.files = {path for path in manifest["files"] if not path.startswith("content/")}
         self.additions = Additions(manifest["migrations"])
         self.sizes: dict[str, int] = {}
+        self.private = False
 
     def check(self) -> None:
         """Read everything once, so that nothing surprises later."""
@@ -404,6 +426,7 @@ class Content:
                     raise PackageError("invalid", f"{label}: twice the same key")
                 keys[label].add(row[model._meta.pk.name])
                 default_sites += model is Site and row["is_default_site"]
+                self.private |= model is SiteAccess and row["private"]
                 for name in THEMES.get(model, ()):
                     _check_theme(row[name])
                 for field in packed_fields(model):
@@ -421,6 +444,8 @@ class Content:
                 raise PackageError("invalid", f"{label}.{name} leads to nothing")
         if not used <= self.files | self.manifest["missing"] or not self.files <= used:
             raise PackageError("invalid", "files and rows do not fit")
+        if self.private and not SiteAccess.possible():
+            raise PackageError("private")
 
     def rows(self, model: type[Model], names: Names) -> Iterator[dict[str, Any]]:
         """The values for the database by the names of the fields, without the secret ones."""
@@ -489,6 +514,7 @@ class Content:
 def _replace_rows(content: Content, progress: Progress) -> list[dict[str, str]]:
     names = Names(create=True)
     owner = get_user_model().objects.get()
+    private = SiteAccess.current().private
     for model in apps.get_models(include_auto_created=True):
         label = model._meta.label_lower
         # The search index is a table of another kind; it gets right below.
@@ -512,6 +538,8 @@ def _replace_rows(content: Content, progress: Progress) -> list[dict[str, str]]:
             progress("content", done, total)
     go_on_after(content.manifest["last_keys"])
 
+    if private:  # a site that somebody has closed does not open by itself
+        SiteAccess.switch(private=True)
     _hand_over(owner)
     follow_environment()
     notes = _notes(content)
@@ -525,6 +553,8 @@ def _replace_rows(content: Content, progress: Progress) -> list[dict[str, str]]:
 def _new_secret(model: type[Model], row: dict[str, Any]) -> str:
     if model is get_user_model():
         return make_password(None)
+    if model is SiteAccess:
+        return new_key()
     # A page with a password stays closed; the empty text would open it.
     return get_random_string(32) if row.get("restriction_type") == "password" else ""
 
@@ -573,9 +603,10 @@ def _notes(content: Content) -> list[dict[str, str]]:
         "newsletter": NewsletterSettings.objects.filter(enabled=True).count(),
         "planned": Page.objects.filter(pk__in=_planned_pages()).count(),
     }
-    return _notes_of_package(content) + [
-        in_both_languages(code, count=count) for code, count in counted.items() if count
-    ]
+    notes = [in_both_languages(code, count=count) for code, count in counted.items() if count]
+    if SiteAccess.current().private:
+        notes.append(in_both_languages("guests"))
+    return _notes_of_package(content) + notes
 
 
 def _notes_of_package(content: Content) -> list[dict[str, str]]:

@@ -65,9 +65,10 @@ from wagtail.models import (
 )
 from wagtail.users.models import UserProfile
 
-from hosting.models import FooterPage
+from hosting.models import Device, FooterPage, Guest, GuestLink, SiteAccess
 
 SECRETS = ["secret-page", "secret-files", "secret-key", "secret-login", "secret-token", "secret-video"]
+SECRETS += ["secret-knock", "secret-grandma", "secret-device", "secret-link"]
 SILENCE = (b"\xff\xfb\x90\x00" + bytes(413)) * 40
 
 
@@ -98,6 +99,11 @@ def fill() -> None:
     UserProfile.objects.create(user=owner, avatar=picture("me.png", "pink"), dismissibles={"news": True})
     SessionStore().create()
     APIToken.objects.create(user=owner, name="x", key_hash="secret-token", prefix="x")
+
+    SiteAccess.objects.create(knock_key="secret-knock")
+    grandma = Guest.objects.create(name="secret-grandma")
+    Device.objects.create(key_hash="secret-device", name="secret-grandma", guest=grandma)
+    GuestLink.objects.create(key_hash="secret-link", guest=grandma)
 
     root = Collection.get_first_root_node()
     drafts = root.add_child(name="Entwürfe")

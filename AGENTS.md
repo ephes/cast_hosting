@@ -8,7 +8,8 @@
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
   pages like an imprint and their links in every theme (`models.py`, `footer.py`),
   transcripts by a Voxhelm of the host (`transcripts.py`), whose key and address no page, error or log may show,
-  the access for programs that write drafts through django-cast's editor API (`program_access.py`), and nothing else,
+  the access for programs that write drafts through django-cast's editor API (`program_access.py`),
+  the door of a private site (`private_site.py`) and the page of the CMS for it (`guests.py`), and nothing else,
   and the corrections of Wagtail for threads (`threads.py`) and for its autosave
   (`static/hosting/autosave.js`). Podcast features belong into
   django-cast, looks into the theme packages.
@@ -25,6 +26,9 @@
 - Audio, documents and static files leave through `sharedparent/files.py`, which builds on the inside of
   gunicorn's threaded worker: `tests/test_downloads.py` has to pass after every update of gunicorn. Answer
   with an open file (`FileResponse`), never with a generator that reads it, which would keep a thread.
+- On a private site strangers get nothing, not even a title. A view that shall answer them too needs a place in `FOR_STRANGERS`
+  (`hosting/private_site.py`) and must show nothing of the site. `tests/test_private_site.py` walks through all routes in all themes, and
+  has to learn new kinds of parameters.
 - `docs/site-package.md` is the format of the package with a whole site, which other programs read too
   (`package_format.py`, `site_export.py`, `site_import.py`). After an update of django-cast or Wagtail
   `tests/test_site_package.py` finds new models: decide whether they go into the package. Changes need `just test-postgres`.

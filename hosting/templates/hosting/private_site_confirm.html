@@ -1,0 +1,14 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n %}
+{% block titletag %}{{ title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="lock" only %}
+  <div class="nice-padding" style="max-width: 50rem; font-size: 1rem; line-height: 1.5">
+    <p>{{ text }}</p>
+    <form method="post" style="display: flex; flex-wrap: wrap; gap: .75rem">
+      {% csrf_token %}
+      <button type="submit" class="button serious">{{ button }}</button>
+      <a class="button button-secondary" style="margin-inline: 0" href="{% url "private_site" %}">{% translate "Cancel" context "access" %}</a>
+    </form>
+  </div>
+{% endblock %}

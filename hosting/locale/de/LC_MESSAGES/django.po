@@ -400,3 +400,327 @@ msgstr "„%(name)s“ hat keinen Zugang mehr zu deiner Seite."
 
 msgid "One moment …"
 msgstr "Einen Moment …"
+
+msgid "Your site is private now."
+msgstr "Deine Seite ist jetzt privat."
+
+msgid "Open the site for everybody?"
+msgstr "Die Seite für alle öffnen?"
+
+msgid "Everybody can then see all published posts and pictures, and search engines can find them."
+msgstr "Dann sehen alle Menschen alle veröffentlichten Beiträge und Bilder, und Suchmaschinen können sie finden."
+
+msgid "Open for everybody"
+msgstr "Für alle öffnen"
+
+msgid "Your site is open for everybody now."
+msgstr "Deine Seite ist jetzt für alle offen."
+
+msgid "Make a new link?"
+msgstr "Neuen Link machen?"
+
+msgid "Nobody can knock with the old link any more, also not with the one in earlier messages. Whoever is already in stays in."
+msgstr "Mit dem alten Link kann dann niemand mehr anklopfen, auch nicht über frühere Nachrichten. Wer schon hereingelassen ist, bleibt drin."
+
+msgid "Make a new link"
+msgstr "Neuen Link machen"
+
+msgid "This is your new link. Send it to your family."
+msgstr "Das ist dein neuer Link. Schicke ihn deiner Familie."
+
+msgid "Nobody is waiting here any more."
+msgstr "Hier wartet niemand mehr."
+
+#, python-format
+msgid "%(name)s can see your site now."
+msgstr "%(name)s kann deine Seite jetzt sehen."
+
+msgid "Please enter a name."
+msgstr "Bitte gib einen Namen ein."
+
+#, python-format
+msgid "Remove %(name)s?"
+msgstr "%(name)s entfernen?"
+
+#, python-format
+msgid "%(name)s can then no longer see your site, on no device. This works at once."
+msgstr "%(name)s kann deine Seite dann auf keinem Gerät mehr sehen. Das gilt sofort."
+
+#, python-format
+msgid "%(name)s can no longer see your site."
+msgstr "%(name)s kann deine Seite nicht mehr sehen."
+
+msgid "Unknown device"
+msgstr "Unbekanntes Gerät"
+
+#, python-format
+msgid "Remove this device of %(name)s?"
+msgstr "Dieses Gerät von %(name)s entfernen?"
+
+#, python-format
+msgid "%(device)s: your site can then no longer be seen there. Other devices stay as they are."
+msgstr "%(device)s: Dort ist deine Seite dann nicht mehr zu sehen. Andere Geräte bleiben, wie sie sind."
+
+#, python-format
+msgid "The device of %(name)s is removed."
+msgstr "Das Gerät von %(name)s ist entfernt."
+
+msgid "Private site"
+msgstr "Private Seite"
+
+msgid "private site"
+msgstr "private Seite"
+
+#, python-format
+msgid "Private site (%(count)s)"
+msgstr "Private Seite (%(count)s)"
+
+msgid "Tell your family"
+msgstr "Sag deiner Familie Bescheid"
+
+#, python-format
+msgid "Link: %(name)s"
+msgstr "Link: %(name)s"
+
+msgid "Send the link"
+msgstr "Link verschicken"
+
+#, python-format
+msgid "Send the link: %(name)s"
+msgstr "Link verschicken: %(name)s"
+
+msgid "Copy the link"
+msgstr "Link kopieren"
+
+#, python-format
+msgid "Copy the link: %(name)s"
+msgstr "Link kopieren: %(name)s"
+
+msgid "That did not work. Select the link and copy it."
+msgstr "Das hat nicht geklappt. Markiere den Link und kopiere ihn."
+
+msgid "Everybody can see your site at the moment. On a private site only people whom you have let in see your posts and pictures. Nobody needs a password for it."
+msgstr "Im Moment kann jeder deine Seite sehen. Auf einer privaten Seite sehen nur die deine Beiträge und Bilder, die du hereingelassen hast. Ein Passwort braucht dafür niemand."
+
+msgid "You send a link to your family."
+msgstr "Du schickst deiner Familie einen Link."
+
+msgid "Grandma taps on it, enters her name and knocks."
+msgstr "Oma tippt darauf, schreibt ihren Namen und klopft an."
+
+msgid "You say yes once. From then on every link opens at once for her."
+msgstr "Du sagst einmal Ja. Danach öffnet sich für sie jeder Link sofort."
+
+msgid "Not for a podcast that everybody shall hear:"
+msgstr "Nichts für einen Podcast, den alle hören sollen:"
+
+msgid "podcast apps, Apple Podcasts and Spotify get nothing more from a private site, and subscribers hear no new episodes. Your posts and episodes stay, and when you open the site again, everything is as before."
+msgstr "Podcast-Apps, Apple Podcasts und Spotify bekommen von einer privaten Seite nichts mehr, und wer dich abonniert hat, hört keine neuen Folgen. Deine Beiträge und Folgen bleiben, und wenn du die Seite wieder öffnest, ist alles wie vorher."
+
+msgid "What was public until now may already have been stored by search engines and other people."
+msgstr "Was bisher öffentlich war, haben Suchmaschinen und andere Leute vielleicht schon gespeichert."
+
+msgid "Make the site private"
+msgstr "Seite privat machen"
+
+msgid "That is not possible here: this site keeps its pictures where everybody can load them."
+msgstr "Das geht hier nicht: Diese Seite legt ihre Bilder dort ab, wo sie jeder laden kann."
+
+msgid "Somebody is knocking"
+msgstr "Es klopft jemand an"
+
+#, python-format
+msgid "knocked on %(date)s"
+msgstr "angeklopft am %(date)s"
+
+#, python-format
+msgid "%(name)s is already in"
+msgstr "%(name)s ist schon drin"
+
+#, python-format
+msgid "last here on %(date)s"
+msgstr "zuletzt hier am %(date)s"
+
+msgid "If in doubt, ask before you say yes."
+msgstr "Frag im Zweifel nach, bevor du Ja sagst."
+
+msgid "Who is it?"
+msgstr "Wer ist es?"
+
+msgid "A new person"
+msgstr "Eine neue Person"
+
+#, python-format
+msgid "Yes, let %(name)s in"
+msgstr "Ja, %(name)s hereinlassen"
+
+msgid "Yes, let in"
+msgstr "Ja, hereinlassen"
+
+#, python-format
+msgid "No, do not let %(name)s in"
+msgstr "Nein, %(name)s nicht hereinlassen"
+
+msgctxt "knocking"
+msgid "No"
+msgstr "Nein"
+
+msgid "No to all of them"
+msgstr "Alle ablehnen"
+
+msgid "Do you know none of them? Then make a new link below."
+msgstr "Du kennst niemanden davon? Dann mache unten einen neuen Link."
+
+msgid "The link for your family"
+msgstr "Der Link für deine Familie"
+
+msgid "Send it to your family group. Whoever has it can only knock. Until you say yes, nobody sees anything, not even the title."
+msgstr "Schicke ihn in eure Familiengruppe. Wer ihn hat, kann nur anklopfen. Bis du Ja sagst, sieht niemand etwas, nicht einmal den Titel."
+
+msgid "whole site"
+msgstr "ganze Seite"
+
+msgid "Links to your newest posts"
+msgstr "Links zu deinen neuesten Beiträgen"
+
+msgid "Has the link got into the wrong hands?"
+msgstr "Ist der Link in falsche Hände geraten?"
+
+msgid "Who can see your site"
+msgstr "Wer deine Seite sehen kann"
+
+msgid "You yourself always come in with your login for the CMS."
+msgstr "Du selbst kommst immer mit deiner Anmeldung für das CMS hinein."
+
+#, python-format
+msgid "Remove the device %(device)s of %(name)s"
+msgstr "Gerät %(device)s von %(name)s entfernen"
+
+msgid "Remove device"
+msgstr "Gerät entfernen"
+
+msgid "No device yet"
+msgstr "Noch kein Gerät"
+
+#, python-format
+msgid "New personal link for %(name)s"
+msgstr "Neuer persönlicher Link für %(name)s"
+
+msgid "New personal link"
+msgstr "Neuer persönlicher Link"
+
+#, python-format
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"
+
+msgid "Nobody yet."
+msgstr "Noch niemand."
+
+msgid "If knocking does not work"
+msgstr "Wenn das Anklopfen nicht klappt"
+
+msgid "Is somebody not in your family group, or on the phone with you because nothing works? A personal link lets this person in without waiting. It works once and for one week."
+msgstr "Ist jemand nicht in eurer Familiengruppe, oder hast du Oma am Telefon und es geht nicht? Ein persönlicher Link lässt diese Person ohne Warten herein. Er gilt einmal und eine Woche lang."
+
+msgid "Name of the person"
+msgstr "Name der Person"
+
+msgid "Make a personal link"
+msgstr "Persönlichen Link machen"
+
+msgid "Open the site again"
+msgstr "Seite wieder öffnen"
+
+msgid "As long as your site is private, search engines, podcast apps and previews in chats get nothing of it."
+msgstr "Solange deine Seite privat ist, bekommen Suchmaschinen, Podcast-Apps und die Vorschau in Chats nichts von ihr."
+
+#, python-format
+msgid "Personal link for %(name)s"
+msgstr "Persönlicher Link für %(name)s"
+
+#, python-format
+msgid "Send this link only to %(name)s. Whoever opens it first is let in. It works once and for one week; <b>it is shown only now.</b>"
+msgstr "Schicke diesen Link nur an %(name)s. Wer ihn zuerst öffnet, kommt herein. Er gilt einmal und eine Woche lang; <b>er wird nur jetzt gezeigt.</b>"
+
+msgid "An earlier personal link of this person no longer works."
+msgstr "Ein früherer persönlicher Link dieser Person gilt nicht mehr."
+
+msgctxt "private site"
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Have a look"
+msgstr "Nachsehen"
+
+msgid "You have knocked"
+msgstr "Du hast angeklopft"
+
+msgid "A private site"
+msgstr "Eine private Seite"
+
+msgid "Who are you?"
+msgstr "Wer bist du?"
+
+msgid "This site is private. Write your name and knock. When somebody has let you in, you can see everything."
+msgstr "Diese Seite ist privat. Schreib deinen Namen und klopf an. Wenn dich jemand hereinlässt, kannst du alles ansehen."
+
+msgid "Your name"
+msgstr "Dein Name"
+
+msgid "Please write your name."
+msgstr "Bitte schreib deinen Namen."
+
+msgid "So that we recognise you, such as Grandma Inge."
+msgstr "Damit wir dich erkennen, zum Beispiel Oma Inge."
+
+msgid "Knock"
+msgstr "Anklopfen"
+
+#, python-format
+msgid "Hello %(name)s! As soon as somebody lets you in, it goes on here by itself."
+msgstr "Hallo %(name)s! Sobald dich jemand hereinlässt, geht es hier von selbst weiter."
+
+msgid "You can also close this page and tap on the link again later."
+msgstr "Du kannst diese Seite auch schließen und später noch einmal auf den Link tippen."
+
+msgid "Does it take long? Then call or write that you have knocked."
+msgstr "Dauert es lange? Dann ruf an oder schreib, dass du angeklopft hast."
+
+msgid "Please try again later"
+msgstr "Bitte versuch es später noch einmal"
+
+msgid "Something does not work here at the moment."
+msgstr "Hier klappt gerade etwas nicht."
+
+msgid "Too many people are knocking at the moment. Tell the person who invited you."
+msgstr "Gerade klopfen zu viele Leute an. Sag der Person Bescheid, die dich eingeladen hat."
+
+msgid "How nice that you are here!"
+msgstr "Schön, dass du da bist!"
+
+msgid "This link lets you in. After that this device is known, and you can use every link to this site."
+msgstr "Mit diesem Link kommst du herein. Danach kennen wir dieses Gerät, und jeder Link zu dieser Seite öffnet sich sofort."
+
+msgid "Come in"
+msgstr "Hereinkommen"
+
+msgid "This link no longer works"
+msgstr "Dieser Link gilt nicht mehr"
+
+msgid "It lets somebody in only once and for one week. Please ask for a new one."
+msgstr "Er lässt nur einmal und nur eine Woche lang jemanden herein. Bitte frag nach einem neuen."
+
+msgid "This site is private"
+msgstr "Diese Seite ist privat"
+
+msgid "This link no longer works. Please ask for a new one."
+msgstr "Dieser Link gilt nicht mehr. Bitte frag nach einem neuen."
+
+msgid "Are you invited? Then tap on the newest link that you got."
+msgstr "Bist du eingeladen? Dann tippe auf den neuesten Link, den du bekommen hast."
+
+msgid "Is this your site?"
+msgstr "Ist das deine Seite?"
+
+msgid "Sign in"
+msgstr "Anmelden"

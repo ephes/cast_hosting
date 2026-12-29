@@ -1,0 +1,6 @@
+{% load i18n %}
+<section class="w-panel w-mb-10" aria-labelledby="knocking">
+  <h2 id="knocking" class="w-h3">{% translate "Somebody is knocking" %}</h2>
+  <p>{% for device in waiting %}{{ device.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  <a class="button" href="{% url "private_site" %}">{% translate "Have a look" %}</a>
+</section>
