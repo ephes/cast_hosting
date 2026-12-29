@@ -9,6 +9,8 @@
 - `import_site`, also with `--check`, refuses a site whose theme, newsletter, transcripts or collections somebody has
   already set up (`not_new`). It took such a site for new and replaced the settings. Rows with defaults that a look at the CMS leaves
   behind do no harm.
+- `import_site` makes the smaller versions of the pictures at its end, so the first visitors do not load them in full size. If one
+  fails, the import is valid and a note says so. `sync_renditions` by hand is no longer needed.
 - `export_site` leaves a file alone that is already beside the package with the ending `.part`. It deleted such a file, or
   wrote over it on another disk.
 - Transcripts at the click of a button, made by a Voxhelm of the host. The click only queues the order; the new command

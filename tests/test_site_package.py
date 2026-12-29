@@ -26,6 +26,7 @@ from cast.models import (
     TemplateBaseDirectory,
     VoxhelmSettings,
 )
+from cast.models.image_renditions import get_obsolete_and_missing_rendition_strings
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -551,6 +552,47 @@ def test_an_import_unpacks_where_no_backup_looks(package, the_site, settings):
 
     import_site(package, look, full_speed=True)
     assert not list((data / "tmp").iterdir())
+
+
+def missing_pictures() -> dict[int, set[str]]:
+    images = Post.get_all_images_from_queryset(Post.objects.all())
+    return get_obsolete_and_missing_rendition_strings(images, check_files=True)[1]
+
+
+def test_an_import_makes_the_smaller_pictures(package, the_site, capsys):
+    call_command("import_site", str(package), "--full-speed", "--progress-json")
+    lines = capsys.readouterr().out.splitlines()
+    assert {json.loads(line)["name"] for line in lines} == {"check", "files", "content", "result"}
+    assert Post.objects.filter(images__isnull=False).exists() and missing_pictures() == {}
+
+
+def test_an_import_is_valid_without_the_smaller_pictures(package, the_site, monkeypatch, capsys):
+    create, broken = site_import.create_missing_renditions_for_images, []
+
+    def one_is_broken(missing, **options) -> None:
+        if not broken:
+            broken.extend(missing)
+            raise OSError("no picture")
+        create(missing, **options)
+
+    monkeypatch.setattr(site_import, "create_missing_renditions_for_images", one_is_broken)
+    call_command("import_site", str(package), "--full-speed", "--progress-json")
+    result = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert (result["state"], result["code"]) == ("ok", "imported")
+    assert package_format.in_both_languages("pictures") in result["notes"]
+    assert Episode.objects.count() == 3
+    assert list(missing_pictures()) == broken  # and the others are there
+
+
+def test_a_lost_picture_is_reported_once(package, the_site, tmp_path):
+    changed = Changed(package)
+    lost = "media/original_images/rot.png"
+    del changed.files[lost]
+    changed.manifest["missing"].append(lost)
+    notes = put(changed.write(tmp_path / "lost.zip"))
+    assert package_format.in_both_languages("missing_files", count=1) in notes
+    assert package_format.in_both_languages("pictures") not in notes
+    assert len(missing_pictures()) == 1
 
 
 # PACKAGES THAT ARE REFUSED

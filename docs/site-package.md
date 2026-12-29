@@ -102,7 +102,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
 | jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
-| sizes of images made for the pages, cached embeds | made again when they are needed |
+| sizes of images made for the pages, cached embeds | the import makes the sizes for all posts at its end, the rest is made when it is needed |
 | search index, index of references | built again by the import |
 | environment of the site: secret key, mail server, storage | belongs to the server |
 | what other apps store that only this project has, for example those of a desktop app | not there; the export names these apps in a note |
@@ -180,6 +180,7 @@ As the user of the site and with its variables, like every command in [deploymen
   their places and replaces all rows in one transaction. After an error or a stop the site is as new as before. After
   a kill or a power cut the database is unchanged too; the next start removes the files that are left over.
   The site may run, but should not be handed over before the end.
+  Last it makes the smaller versions of the pictures for the pages. If that fails, the import is still valid and a note says so; `manage.py sync_renditions` makes them later.
 - **`import_site --check`** reads the whole package and says whether the import can work: a new site, version, theme, space,
   checksums, rows and links. It writes nothing, takes no lock and leaves the site as it is. Two things show only later: what the
   database itself refuses, such as two pages with the same path (`invalid`), and on a disk that takes `A.jpg` and `a.jpg` for the same
@@ -191,7 +192,7 @@ As the user of the site and with its variables, like every command in [deploymen
   files, and after a kill the next start of the same command does, except for a `.part` on another disk.
 - **Speed and space:** both write 10 MB per second at most and leave 5 GB free, because other sites share the
   disk. With `--full-speed`, for example in a desktop app, they do neither. The export needs the size of the
-  media once more, the import too: files are moved to their places, not copied. Memory stays at about 150 MB, however large the files are.
+  media once more, the import too: files are moved to their places, not copied. Memory stays at about 150 MB, however large the files are, except for the smaller pictures at the end of an import: they need as much as an upload of the picture does, about 550 MB for one of 24 megapixels.
 - With `MEDIA_STORAGE=s3` files are read from the bucket and written to it. One at a time goes over the temporary directory of the system. If one is deleted during the export, that
   ends with `changed`.
 
@@ -203,7 +204,7 @@ With `--progress-json` each line on standard output is a JSON object with the sa
 | Command | Steps |
 |---|---|
 | `export_site` | `content` (tables), `files` (bytes), `result` |
-| `import_site` | `check` (bytes), `files` (files), `content` (rows; after the last one the indexes are built), `result` |
+| `import_site` | `check` (bytes), `files` (files), `content` (rows; after the last one the indexes and the smaller pictures are made), `result` |
 | `import_site --check` | `check` (bytes), `result` |
 
 The last line is the result, with three more keys:

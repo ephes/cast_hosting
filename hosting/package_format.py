@@ -178,6 +178,12 @@ TEXTS = {
         "Not in the package is what these extensions of the site store: {apps}.",
         "Nicht im Paket ist, was diese Erweiterungen der Seite speichern: {apps}.",
     ),
+    "pictures": (
+        "Smaller versions of some pictures could not be made, so pages with them load slowly. Publishing such a page "
+        "again makes them; if that does not help, write to us.",
+        "Von einigen Bildern ließen sich keine verkleinerten Fassungen erzeugen, deshalb laden Seiten mit ihnen "
+        "langsam. Veröffentliche so eine Seite noch einmal, dann entstehen sie; hilft das nicht, schreib uns.",
+    ),
     "language": (
         "The language of the old site was {old}, here it is {new}.",
         "Die Sprache der alten Seite war {old}, hier ist sie {new}.",

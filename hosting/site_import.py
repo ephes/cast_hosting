@@ -3,6 +3,7 @@
 1. Unpack its files next to the data of the site and check all of it. Nothing of the site has changed until here.
 2. Move the files to their places. No row knows them yet, and a list on the disk says which ones they are.
 3. Replace all rows in one transaction. When it ends, the site is there.
+4. Make the smaller pictures for its pages. The site is valid without them.
 
 Whatever stops this before the end of the transaction, the site is as new as before. After a kill the next start
 removes the files that are left over.
@@ -12,6 +13,7 @@ removes the files that are left over.
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -31,9 +33,14 @@ from cast.models import (
     Blog,
     NewsletterSettings,
     Podcast,
+    Post,
     TemplateBaseDirectory,
     VoxhelmSettings,
     get_template_base_dir_choices,
+)
+from cast.models.image_renditions import (
+    create_missing_renditions_for_images,
+    get_obsolete_and_missing_rendition_strings,
 )
 from cast.private_storage import get_private_media_storage
 from django.apps import apps
@@ -51,6 +58,7 @@ from django.db import DataError, IntegrityError, connection, transaction
 from django.db.models import Field, FileField, ForeignKey, Model
 from django.db.models.sql import InsertQuery
 from django.utils.crypto import get_random_string
+from wagtail.images import get_image_model
 from wagtail.models import (
     Collection,
     CollectionViewRestriction,
@@ -85,6 +93,8 @@ from .package_format import (
     path_of,
     work_directory,
 )
+
+logger = logging.getLogger(__name__)
 
 BLOCK = 1024**2
 MAX_MANIFEST_BYTES = 64 * 1024**2
@@ -136,7 +146,13 @@ def import_site(package: Path, progress: Progress, *, full_speed: bool = False) 
             finally:
                 _clean_up(work)
         cache.clear()
-        return notes
+        # The site is there, whatever happens from here on.
+        try:
+            complete = _make_smaller_pictures(content.manifest["missing"])
+        except Exception:
+            logger.exception("The smaller pictures could not be made; run sync_renditions.")
+            complete = False
+        return notes if complete else [*notes, in_both_languages("pictures")]
 
 
 def check_package(package: Path, progress: Progress, *, full_speed: bool = False) -> list[dict[str, str]]:
@@ -525,6 +541,25 @@ def _hand_over(owner: AbstractUser) -> None:
     for name in ("username", "email", "password", "first_name", "last_name", "last_login"):
         setattr(before, name, getattr(owner, name))
     before.save()
+
+
+def _make_smaller_pictures(lost: set[str]) -> bool:
+    """What sync_renditions does, but a broken picture does not keep the others from theirs."""
+    uses: dict[int, set[Any]] = defaultdict(set)
+    posts = Post.objects.prefetch_related("images", "gallery_images").iterator(chunk_size=200)
+    for use, image in Post.get_all_images_from_queryset(posts):
+        if path_of(image._meta.get_field("file"), image.file.name) not in lost:
+            uses[image.pk].add(use)
+    complete = True
+    for key, kinds in uses.items():
+        try:
+            image = get_image_model().objects.get(pk=key)
+            _, missing = get_obsolete_and_missing_rendition_strings([(use, image) for use in kinds])
+            create_missing_renditions_for_images(missing, inventoried=image)
+        except Exception:
+            logger.exception("The smaller versions of image %s could not be made; run sync_renditions.", key)
+            complete = False
+    return complete
 
 
 def _notes(content: Content) -> list[dict[str, str]]:
