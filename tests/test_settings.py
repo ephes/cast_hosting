@@ -101,3 +101,16 @@ def test_s3_addresses_are_complete():
     assert with_cdn == "https://media.example.com/customer-a/cast_audio/a.mp3"
     # 0 would keep every file that somebody reads in memory.
     assert value(code.replace('url("cast_audio/a.mp3")', "max_memory_size"), **bucket) == 10 * 1024**2
+
+
+def test_access_to_voxhelm():
+    code = "[settings.CAST_VOXHELM_API_BASE, settings.CAST_VOXHELM_MODEL, settings.CAST_VOXHELM_LANGUAGE]"
+    # With an address and a key django-cast checks that there is a backend for the tasks. That stopped migrate.
+    access = {"CAST_VOXHELM_API_BASE": "https://voxhelm.example.com", "CAST_VOXHELM_API_KEY": "secret"}
+    check = "from django.core.management import call_command; call_command('check')"
+    assert run(check, **REQUIRED, **access).returncode == 0
+    assert value(code, DJANGO_LANGUAGE_CODE="de-at") == ["", "cohere", "de"]
+    done = run("", **REQUIRED, **access | {"CAST_VOXHELM_API_KEY": "sec\nret"})
+    assert "CAST_VOXHELM_API_KEY may only" in done.stderr and "sec" not in done.stderr.replace("CAST_", "")
+    for name in ("TRANSCRIPTS_PER_DAY", "TRANSCRIPT_HOURS_PER_DAY", "TRANSCRIPT_MAX_HOURS"):
+        assert "have no 0" in run("", **REQUIRED, **{name: "0"}).stderr

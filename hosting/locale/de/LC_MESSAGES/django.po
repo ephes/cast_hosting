@@ -272,3 +272,31 @@ msgstr "Text der Seite"
 
 msgid "Write the text of this page here and publish it. Until then nobody but you can see it, and after that its link is at the bottom of every page of your site. What a legal notice or a privacy policy has to say depends on your country and on what your site does; if in doubt, ask somebody who knows the law."
 msgstr "Schreibe hier den Text dieser Seite und veröffentliche sie. Bis dahin siehst nur du sie, danach steht ihr Link auf jeder Seite deiner Website ganz unten. Was in ein Impressum oder eine Datenschutzerklärung gehört, hängt von deinem Land ab und davon, was deine Website macht. Frag im Zweifel jemanden, der sich mit Recht auskennt."
+
+# Transcripts: what hosting/transcripts.py says below the state of a transcript
+msgid "It is waiting for a free computer and goes on by itself."
+msgstr "Es wartet noch auf einen freien Rechner und geht dann von selbst weiter."
+
+msgid "Another transcript is being generated. This one begins after it by itself."
+msgstr "Gerade entsteht ein anderes Transkript. Dieses hier beginnt danach von selbst."
+
+msgid "The limit of today is reached: at most %(count)s transcripts and %(hours)s hours of audio in a day. It goes on by itself from tomorrow."
+msgstr "Das Tageslimit ist erreicht: höchstens %(count)s Transkripte und %(hours)s Stunden Audio am Tag. Ab morgen geht es von selbst weiter."
+
+msgid "Many transcripts were generated today. It goes on by itself, tomorrow at the latest."
+msgstr "Heute sind schon viele Transkripte entstanden. Spätestens morgen geht es von selbst weiter."
+
+msgid "This recording is longer than %(hours)s hours, too long for a transcript at the click of a button. You can upload a transcript that you already have."
+msgstr "Diese Aufnahme ist länger als %(hours)s Stunden, zu lang für ein Transkript per Knopf. Ein Transkript, das du schon hast, kannst du hochladen."
+
+msgid "The computers for transcripts cannot be reached at the moment. It goes on by itself when they return."
+msgstr "Die Rechner für Transkripte sind gerade nicht erreichbar. Sobald sie wieder da sind, geht es von selbst weiter."
+
+msgid "The computers for transcripts could not be reached. Please try again later."
+msgstr "Die Rechner für Transkripte waren nicht erreichbar. Bitte versuche es später noch einmal."
+
+msgid "The transcript could not be generated. Please try again; if it happens again, write to us."
+msgstr "Das Transkript konnte nicht erzeugt werden. Bitte versuche es noch einmal; passiert es wieder, schreib uns."
+
+msgid "The transcript was not ready after %(hours)s hours. Start it again: it goes on where it was."
+msgstr "Das Transkript war nach %(hours)s Stunden noch nicht fertig. Starte es noch einmal: Es macht dort weiter, wo es war."

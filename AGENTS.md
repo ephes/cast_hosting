@@ -3,10 +3,11 @@
 - One Django project for one podcast per instance. Everything that differs between
   instances is an environment variable, documented in `docs/deployment.md`.
 - `config/` holds settings and URLs, `hosting/` the little code of its own: the
-  `setup_instance`, `import_feed`, `export_site` and `import_site` commands, the login from the management site, feed
+  `setup_instance`, `import_feed`, `export_site`, `import_site` and `run_transcripts` commands, the login from the management site, feed
   addresses for local media, media delivery and who may have which file (`media_access.py`),
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
   pages like an imprint and their links in every theme (`models.py`, `footer.py`),
+  transcripts by a Voxhelm of the host (`transcripts.py`), whose key and address no page, error or log may show,
   and the corrections of Wagtail for threads (`threads.py`) and for its autosave
   (`static/hosting/autosave.js`). Podcast features belong into
   django-cast, looks into the theme packages.

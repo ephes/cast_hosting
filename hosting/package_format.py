@@ -61,7 +61,10 @@ LEFT_OUT = {
     "wagtailadmin.formstate",
     "wagtailcore.apitoken",
     "wagtailcore.uploadedfile",
+    # transcripts that are being generated, and how many there were today
     "cast.transcriptgeneration",
+    "django_tasks_database.dbtaskresult",
+    "hosting.transcriptjob",
     # Unused since django-cast's migration 0106, which copied them to cast.post_gallery_images
     "cast.gallery",
     "cast.gallery_images",

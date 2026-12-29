@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-from cast.models import Episode, Podcast, VoxhelmSettings
+from cast.models import Episode, Podcast
 from cast.models.index_pages import normalized_itunes_categories
 from cast.views.feed import get_podcast_feed_urls
 from django.conf import settings
@@ -16,7 +16,6 @@ from wagtail import hooks
 from wagtail.admin.action_menu import ActionMenuItem
 from wagtail.admin.menu import Menu, MenuItem, SubmenuMenuItem
 from wagtail.admin.ui.components import Component
-from wagtail.contrib.settings.registry import SettingMenuItem
 
 from .models import FooterPage
 
@@ -158,9 +157,4 @@ NOT_FOR_CUSTOMERS = {"groups", "sites", "workflows", "workflow-tasks"}
 @hooks.register("construct_settings_menu")
 @hooks.register("construct_reports_menu")
 def hide_technical_settings(request: HttpRequest, menu_items: list[MenuItem]) -> None:
-    menu_items[:] = [
-        item
-        for item in menu_items
-        if item.name not in NOT_FOR_CUSTOMERS
-        and not (isinstance(item, SettingMenuItem) and item.model is VoxhelmSettings)
-    ]
+    menu_items[:] = [item for item in menu_items if item.name not in NOT_FOR_CUSTOMERS]

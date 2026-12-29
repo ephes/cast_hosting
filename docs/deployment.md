@@ -36,6 +36,14 @@ its virtual environment and static files.
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
 | `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
 | `DJANGO_STATIC_ROOT` | `staticfiles/` in the code | Target of `collectstatic`. |
+| `CAST_VOXHELM_API_BASE`, `CAST_VOXHELM_API_KEY` | empty | Address and key of [Voxhelm](https://github.com/ephes/voxhelm). With both the CMS has a button for [transcripts](#transcripts). |
+| `CAST_VOXHELM_MODEL` | `cohere` | Model that Voxhelm is asked for. |
+| `CAST_VOXHELM_LANGUAGE` | from `DJANGO_LANGUAGE_CODE` | Language of the podcast, such as `de`; `auto` lets the model find out. |
+| `CAST_VOXHELM_DIARIZATION_ENABLED` | `true` | Tell the voices apart. |
+| `CAST_VOXHELM_PRIORITY` | `low` | Place in Voxhelm's queue: `low`, `normal` or `high`. |
+| `CAST_VOXHELM_POLL_TIMEOUT` | `21600` | Seconds until a job is given up, with its time in Voxhelm's queue. |
+| `TRANSCRIPTS_PER_DAY`, `TRANSCRIPT_HOURS_PER_DAY` | `5`, `8` | Transcripts and hours of audio that a site gets in a day (of `DJANGO_TIME_ZONE`). |
+| `TRANSCRIPT_MAX_HOURS` | `4` | Length of the longest recording. |
 | `GUESTCACHE` | `true` | Visitors without a login get finished pages from memory, at most 16 MB in each process. With PostgreSQL each process holds one more connection, which must not go through a pooler in transaction mode. `false` switches it off after a restart. |
 | `DJANGO_DEBUG` | `false` | Only for development. |
 | `DJANGO_READ_DOT_ENV_FILE` | `true` | Read `.env` next to `manage.py`; variables of the process win. Set it to `false` when instances share the code. |
@@ -260,6 +268,50 @@ passed, so a run that was missed is made up for by the next one. It may run whil
 episode then shows the planned date and time, on the site and in the feed, unless somebody chose another
 date for it. Drafts from before django-cast's migration `0105` keep the date they have: after that update
 look at the date of those that are planned already.
+
+## Transcripts
+
+With access to a Voxhelm the page of an episode has the button "Generate transcript". Without it there is neither a
+button nor an error. The access belongs to the host: the key and the address are only in the environment, and the CMS has no
+page for them. All sites of a host can share one key.
+
+A click only writes a line into the database. The work is done by a command that looks at everything once and ends:
+
+```shell
+.venv/bin/python manage.py run_transcripts
+```
+
+It uploads the audio, also that of a draft, hands the job to Voxhelm, looks after it in later runs and takes over the
+result. Call it every minute, as the user of the site and with its variables, in the same way for a site with a
+process of its own and for one of a shared parent. No other process has to run.
+
+- **Let it finish.** A run ends within seconds, except for the one that uploads an audio: give it 30 minutes. It must not hold up
+  the other sites or `publish_scheduled`. A second run of the same site ends at once.
+- **A stop loses nothing.** The next run begins the upload again, and finds a job that Voxhelm already has. After three stops
+  during the upload of one audio the customer has to start again.
+- **Limits.** One job of a site at a time; what is above the limits of a day waits until the next one, and the page says so. A
+  recording that is too long or too large is refused at once. Jobs that failed count too.
+- **A limit for the whole server.** `run_transcripts --no-new` looks after the running job and starts none; the page then says that it
+  goes on tomorrow at the latest. The jobs of a site since a moment are
+  `SELECT count(*) FROM hosting_transcriptjob WHERE started_at >= …` (UTC).
+- **Voxhelm is not there.** The order waits, and the page says so. After `CAST_VOXHELM_POLL_TIMEOUT` it ends with the
+  offer to try again. Saving and publishing never wait for Voxhelm. The page has only sentences for the
+  customer, the reason of a failure is in the output of the command.
+
+Loading the site takes about two seconds of computing time and 150 MB, so ask first whether there is something to do. That
+takes a millisecond with SQLite:
+
+```sql
+SELECT EXISTS (
+    SELECT 1 FROM django_tasks_database_dbtaskresult
+    WHERE status = 'RUNNING' OR run_after <= datetime('now') OR run_after >= '9998-01-01'
+)
+```
+
+With PostgreSQL write `now()` instead of `datetime('now')`.
+
+If nobody calls the command, orders stay "queued" and count as interrupted 15 minutes after `CAST_VOXHELM_POLL_TIMEOUT`. So watch that the
+timer runs.
 
 ## Many sites on one machine
 

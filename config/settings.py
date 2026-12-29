@@ -4,6 +4,7 @@ The variables are described in docs/deployment.md.
 """
 
 import base64
+import re
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -67,6 +68,7 @@ ACCOUNT_URL = env("ACCOUNT_URL", default="")
 INSTALLED_APPS = [
     "hosting",
     "guestcache",  # also when it is switched off, see GUESTCACHE
+    "django_tasks_db",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -279,9 +281,45 @@ CAST_AUDIO_PLAYER_COMPACT_ON_PHONES = True
 CAST_FEED_ALL_EPISODES = True
 CAST_FEED_BODY_ONLY = True
 CAST_FEED_EXPLICIT_TRUE_FALSE = True
+CAST_AUDIO_UPLOAD_MAX_BYTES = 512 * 1024 * 1024
 # One field for a new audio, which knows the format by itself.
 CAST_AUDIO_UPLOAD_SINGLE_FILE = True
 CSRF_FAILURE_VIEW = "cast.views.defaults.csrf_failure"
+
+# TRANSCRIPTS
+# ----------------------------------------------------------------------------
+# Without an address and a key of Voxhelm the CMS has no button for it.
+CAST_VOXHELM_API_BASE = env("CAST_VOXHELM_API_BASE", default="").strip()
+CAST_VOXHELM_API_KEY = env("CAST_VOXHELM_API_KEY", default="").strip()
+if not re.fullmatch("[!-~]*", CAST_VOXHELM_API_KEY):
+    # http.client would refuse it too, but with an error that names the key.
+    raise ImproperlyConfigured("CAST_VOXHELM_API_KEY may only have visible ASCII characters.")
+# The access belongs to the host: no page for it in the CMS, and what a site stored earlier does not count.
+CAST_VOXHELM_SITE_SETTINGS = False
+CAST_VOXHELM_MODEL = env("CAST_VOXHELM_MODEL", default="cohere")
+CAST_VOXHELM_LANGUAGE = env("CAST_VOXHELM_LANGUAGE", default=LANGUAGE_CODE.partition("-")[0])
+CAST_VOXHELM_DIARIZATION_ENABLED = env.bool("CAST_VOXHELM_DIARIZATION_ENABLED", default=True)
+# The jobs of customers come after those of the host.
+CAST_VOXHELM_PRIORITY = env("CAST_VOXHELM_PRIORITY", default="low")
+# Voxhelm could not load the audio of a draft.
+CAST_VOXHELM_UPLOAD_AUDIO = True
+CAST_VOXHELM_UPLOAD_MAX_BYTES = CAST_AUDIO_UPLOAD_MAX_BYTES
+# Seconds that a job may take, with its time in Voxhelm's queue.
+CAST_VOXHELM_POLL_TIMEOUT = env.int("CAST_VOXHELM_POLL_TIMEOUT", default=6 * 60 * 60)
+# Fair use: one job at a time, and these limits. What is above the limits of a day waits for the next one.
+TRANSCRIPTS_PER_DAY = env.int("TRANSCRIPTS_PER_DAY", default=5)
+TRANSCRIPT_HOURS_PER_DAY = env.float("TRANSCRIPT_HOURS_PER_DAY", default=8)
+TRANSCRIPT_MAX_HOURS = env.float("TRANSCRIPT_MAX_HOURS", default=4)
+if min(TRANSCRIPTS_PER_DAY, TRANSCRIPT_HOURS_PER_DAY, TRANSCRIPT_MAX_HOURS) <= 0:
+    raise ImproperlyConfigured(
+        "The limits TRANSCRIPTS_PER_DAY, TRANSCRIPT_HOURS_PER_DAY and TRANSCRIPT_MAX_HOURS have no 0."
+    )
+
+# A click only writes a line into the database; manage.py run_transcripts does the work.
+TASKS = {
+    "default": {"BACKEND": "django_tasks.backends.immediate.ImmediateBackend"},
+    "cast_transcripts": {"BACKEND": "django_tasks_db.DatabaseBackend"},
+}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework.authentication.SessionAuthentication",),

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Transcripts at the click of a button, made by a Voxhelm of the host. The click only queues the order; the new command
+  `run_transcripts`, which the server calls every minute for sites with something to do, uploads the audio and takes over
+  the result. No worker process, nothing is lost by a restart. One job per site at a time, five transcripts and
+  eight hours of audio a day, four hours at most for one recording; what is above waits for the next day, and the page of the episode
+  says when it goes on, also when Voxhelm cannot be reached. Without `CAST_VOXHELM_API_BASE` and `CAST_VOXHELM_API_KEY` there is
+  no button. The key and the address appear nowhere in the CMS, and its page for the settings of Voxhelm is gone, not
+  only from the menu. The names of the speakers are in the WebVTT file too. New dependency `django-tasks-db`. Needs
+  `migrate` (`cast.0109`, `hosting.0002` and the table of `django_tasks_db`) and new steps on the server: see "Transcripts" in
+  `docs/deployment.md`.
 - The start page of the CMS says what Apple Podcasts and Spotify still need: cover, category, description, email address
   and a first episode, each with a link to its field. When everything is there, it shows the address of the feed with a
   button to copy it, and how to submit the podcast. With `ACCOUNT_URL` it also leads back to the account of the customer.

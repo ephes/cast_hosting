@@ -3,6 +3,7 @@ from typing import Any
 from cast.models import Blog
 from cast.models.repository import contexts
 from cast.models.theme import get_template_base_dir
+from django.db import models
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.panels import FieldPanel
@@ -52,3 +53,14 @@ class FooterPage(Page):
         blog = Blog.objects.live().first()
         theme = get_template_base_dir(request, blog.template_base_dir if blog else None)
         return "hosting/footer_page_plain.html" if theme == "plain" else "hosting/footer_page.html"
+
+
+class TranscriptJob(models.Model):
+    """A job that Voxhelm got. It stays when its audio is deleted, because the limits of a day count it."""
+
+    job_id = models.CharField(max_length=255, unique=True)
+    started_at = models.DateTimeField(db_index=True)
+    seconds = models.PositiveIntegerField()
+
+    def __str__(self) -> str:
+        return self.job_id

@@ -100,7 +100,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | passwords of protected pages and collections | they stay closed, with a random password, until somebody sets a new one |
 | access key for the transcription service, API tokens | have to be entered or made again |
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
-| jobs of the transcription service | finished transcripts are there; one that was in progress has to be started again |
+| jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
 | sizes of images made for the pages, cached embeds | made again when they are needed |
 | search index, index of references | built again by the import |
