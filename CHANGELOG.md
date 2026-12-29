@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
+  was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the
+  rights of its account at most, and never publishes, plans or deletes or changes what is online or planned. Audio,
+  chapters and finished transcripts can be sent; `docs/programs.md` describes it. Requests to `/api/editor/` without a login
+  now end with 401 instead of 403. Nothing of it is in the package of `export_site`.
+- django-cast of 2026-12-29, evening. Needs `migrate` (`cast.0110`, a table for converted videos that stays empty here) and
+  `collectstatic`. Photos of iPhones (HEIC) and HDR photos can be uploaded, covers in lists are small, and the audio player
+  fits on narrow phones. Before going back to an earlier version run `migrate cast 0109`.
 - A podcast can get another name without losing its subscribers. The earlier addresses of all its feeds and of the
   transcripts lead to the new ones for good, also after several changes, as those of its pages did already; they ended with 404.
   The new command `feed_addresses` prints the feeds that are really public as JSON. No migration; it also

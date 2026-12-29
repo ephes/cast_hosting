@@ -53,6 +53,17 @@ is empty.
 The theme is under **Settings → Template base directory**. To look at another one first, add `?theme=svelte`
 to the address of the podcast. With Vue, React and Svelte the links of the page keep it.
 
+## Let a program write drafts
+
+A program that prepares episodes can put them on the site with audio, chapters, transcript and texts. Under **Settings →
+Access for programs** enter its name and choose **Create access**. The page shows a key, only this once: copy it into the program.
+
+The program can create and change drafts. It cannot publish, plan or delete anything or change what is online or planned;
+you look at the draft and publish it. The list shows when each program was here last. **Revoke** ends its access at once, its
+drafts stay. If the site has several accounts, you choose one, and the program may do no more than this account.
+
+For those who write such programs: [docs/programs.md](docs/programs.md).
+
 ## Move a podcast here
 
 ```shell

@@ -300,3 +300,103 @@ msgstr "Das Transkript konnte nicht erzeugt werden. Bitte versuche es noch einma
 
 msgid "The transcript was not ready after %(hours)s hours. Start it again: it goes on where it was."
 msgstr "Das Transkript war nach %(hours)s Stunden noch nicht fertig. Starte es noch einmal: Es macht dort weiter, wo es war."
+
+# Access for programs
+msgid "Access for programs"
+msgstr "Zugänge für Programme"
+
+msgid "A program that prepares your episodes can put them on your site as drafts: with audio, chapters, transcript and texts. For this it needs an access of its own."
+msgstr "Ein Programm, das deine Folgen vorbereitet, kann sie als Entwurf auf deine Seite bringen: mit Audio, Kapiteln, Transkript und Texten. Dafür braucht es einen eigenen Zugang."
+
+msgid "It can create drafts and change them. It cannot publish, plan or delete anything, and what is online or planned stays as it is. You look at the draft and publish it yourself."
+msgstr "Es kann Entwürfe anlegen und ändern. Veröffentlichen, planen oder löschen kann es nichts, und was online oder geplant ist, bleibt, wie es ist. Du siehst dir den Entwurf an und veröffentlichst ihn selbst."
+
+msgid "Name of the program"
+msgstr "Name des Programms"
+
+msgid "So that you recognise it in this list later."
+msgstr "Damit du es später in dieser Liste wiedererkennst."
+
+msgctxt "access"
+msgid "Account"
+msgstr "Konto"
+
+msgid "The program may do no more than this account."
+msgstr "Das Programm darf höchstens das, was dieses Konto darf."
+
+msgid "Create access"
+msgstr "Zugang anlegen"
+
+msgid "Your programs"
+msgstr "Deine Programme"
+
+#, python-format
+msgid "Revoked on %(date)s"
+msgstr "Gesperrt am %(date)s"
+
+msgid "Does not work, because the account is switched off."
+msgstr "Geht nicht, weil das Konto abgeschaltet ist."
+
+#, python-format
+msgid "Created on %(date)s"
+msgstr "Angelegt am %(date)s"
+
+#, python-format
+msgid "last used on %(date)s"
+msgstr "zuletzt benutzt am %(date)s"
+
+msgid "not used yet"
+msgstr "noch nicht benutzt"
+
+#, python-format
+msgid "Revoke the access of “%(name)s”"
+msgstr "Zugang von „%(name)s“ sperren"
+
+msgctxt "access"
+msgid "Revoke"
+msgstr "Sperren"
+
+msgid "The access is ready"
+msgstr "Der Zugang ist fertig"
+
+#, python-format
+msgid "Copy this key now and enter it in “%(name)s”. <b>It is shown only this once.</b> Treat it like a password."
+msgstr "Kopiere diesen Schlüssel jetzt und trage ihn in „%(name)s“ ein. <b>Er wird nur dieses eine Mal gezeigt.</b> Behandle ihn wie ein Passwort."
+
+msgctxt "access"
+msgid "Key"
+msgstr "Schlüssel"
+
+msgid "Copy the key"
+msgstr "Schlüssel kopieren"
+
+msgid "That did not work. Select the key and copy it."
+msgstr "Das hat nicht geklappt. Markiere den Schlüssel und kopiere ihn."
+
+#, python-format
+msgid "If the program asks for the address of your site: <b>%(site_url)s</b>"
+msgstr "Falls das Programm nach der Adresse deiner Seite fragt: <b>%(site_url)s</b>"
+
+msgid "If the key gets lost or somebody else has seen it, revoke this access and create a new one."
+msgstr "Geht der Schlüssel verloren oder hat ihn jemand anderes gesehen, sperre diesen Zugang und lege einen neuen an."
+
+msgid "I have copied the key"
+msgstr "Ich habe den Schlüssel kopiert"
+
+msgid "Revoke access"
+msgstr "Zugang sperren"
+
+#, python-format
+msgid "“%(name)s” can then no longer reach your site. Its drafts stay. You cannot take this back, but you can create a new access at any time."
+msgstr "„%(name)s“ kommt dann nicht mehr auf deine Seite. Die Entwürfe bleiben. Das lässt sich nicht zurücknehmen, du kannst aber jederzeit einen neuen Zugang anlegen."
+
+msgctxt "access"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#, python-format
+msgid "“%(name)s” no longer has access to your site."
+msgstr "„%(name)s“ hat keinen Zugang mehr zu deiner Seite."
+
+msgid "One moment …"
+msgstr "Einen Moment …"

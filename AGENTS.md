@@ -8,6 +8,7 @@
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
   pages like an imprint and their links in every theme (`models.py`, `footer.py`),
   transcripts by a Voxhelm of the host (`transcripts.py`), whose key and address no page, error or log may show,
+  the access for programs that write drafts through django-cast's editor API (`program_access.py`), and nothing else,
   and the corrections of Wagtail for threads (`threads.py`) and for its autosave
   (`static/hosting/autosave.js`). Podcast features belong into
   django-cast, looks into the theme packages.
@@ -27,6 +28,8 @@
 - `docs/site-package.md` is the format of the package with a whole site, which other programs read too
   (`package_format.py`, `site_export.py`, `site_import.py`). After an update of django-cast or Wagtail
   `tests/test_site_package.py` finds new models: decide whether they go into the package. Changes need `just test-postgres`.
+- After an update of django-cast `tests/test_program_access.py` finds new ways to write in the editor API: a program may only
+  change drafts, so each needs a place in its tables.
 - This repository is public: no customer names, host details or secrets in code, tests,
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need

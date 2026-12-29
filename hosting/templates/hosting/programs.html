@@ -1,0 +1,38 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{% translate "Access for programs" %}{% endblock %}
+{% block content %}
+  {% translate "Access for programs" as title %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="key" only %}
+  <div class="nice-padding" style="max-width: 50rem">
+    <p>{% translate "A program that prepares your episodes can put them on your site as drafts: with audio, chapters, transcript and texts. For this it needs an access of its own." %}</p>
+    <p>{% translate "It can create drafts and change them. It cannot publish, plan or delete anything, and what is online or planned stays as it is. You look at the draft and publish it yourself." %}</p>
+
+    <form action="{% url "program_access" %}" method="post" class="w-mb-10">
+      {% csrf_token %}
+      {% for field in form %}{% formattedfield field %}{% endfor %}
+      <button type="submit" class="button button-longrunning" data-controller="w-progress" data-action="w-progress#activate" data-w-progress-active-value="{% translate "One moment …" %}">{% icon name="spinner" %}<em data-w-progress-target="label">{% translate "Create access" %}</em></button>
+    </form>
+
+    {% if tokens %}
+      <h2 class="w-h3">{% translate "Your programs" %}</h2>
+      <ul style="list-style: none; padding: 0">
+        {% for token in tokens %}
+          <li style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding-block: .75rem; border-top: 1px solid var(--w-color-border-furniture)">
+            <div style="min-width: 0; overflow-wrap: anywhere">
+              <b>{{ token.name }}</b>{% if show_accounts %} ({{ token.user }}){% endif %}<br>
+              {% if token.revoked_at %}
+                {% blocktranslate with date=token.revoked_at|date:"SHORT_DATE_FORMAT" %}Revoked on {{ date }}{% endblocktranslate %}
+              {% else %}
+                {% if not token.user.is_active %}{% translate "Does not work, because the account is switched off." %}<br>{% endif %}
+                {% blocktranslate with date=token.created|date:"SHORT_DATE_FORMAT" %}Created on {{ date }}{% endblocktranslate %},
+                {% if token.last_used_at %}{% blocktranslate with date=token.last_used_at|date:"SHORT_DATETIME_FORMAT" %}last used on {{ date }}{% endblocktranslate %}{% else %}{% translate "not used yet" %}{% endif %}
+              {% endif %}
+            </div>
+            {% if not token.revoked_at %}<a class="button button-secondary no" href="{% url "program_access_revoke" token.pk %}" aria-label="{% blocktranslate with name=token.name %}Revoke the access of “{{ name }}”{% endblocktranslate %}">{% translate "Revoke" context "access" %}</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endblock %}

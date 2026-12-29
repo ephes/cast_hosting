@@ -212,6 +212,23 @@ The link signs in the oldest active superuser, the account that `setup_instance`
 leads to the CMS. `PDCST_LOGIN_PUBLIC_KEY` holds the 32 raw bytes of the public key in
 standard base64. Without it the address does not exist.
 
+## Access for programs
+
+The customer lets a program write drafts under **Settings → Access for programs** and can revoke this there. Nothing has to
+be set up on the server. Other accounts than superusers see the page with the permission `wagtailcore.add_apitoken`, for programs of
+their own. [programs.md](programs.md) describes what programs may do and how.
+
+The reverse proxy has to let `Authorization` through and must not write it into its log. An upload can have 512 MiB
+(`CAST_AUDIO_UPLOAD_MAX_BYTES`) and is written to the temporary directory first, then to the media: both need the space.
+Measured on a Mac with one worker, four threads, SQLite and an MP3 of 216 MB:
+
+| Upload | Time | Memory of the worker | Pages and writing meanwhile |
+|---|---|---|---|
+| as fast as the machine | 0.3 s | 140 → 146 MB | 53 ms at most |
+| 80 Mbit/s | 22 s | 147 → 152 MB | 4 to 10 ms, 46 ms at most |
+
+An upload keeps one of the threads for as long as it takes, and each account gets one at a time.
+
 ## Run it
 
 ```shell

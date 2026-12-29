@@ -323,7 +323,10 @@ TASKS = {
 }
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework.authentication.SessionAuthentication",),
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "hosting.program_access.ProgramAuthentication",  # first, because its header makes 401 of a refusal
+        "rest_framework.authentication.SessionAuthentication",
+    ),
     # The limit of comments per visitor counts by the address that the reverse proxy adds.
     "NUM_PROXIES": 1,
 }

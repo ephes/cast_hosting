@@ -9,7 +9,7 @@ from cast.views.feed import get_podcast_feed_urls
 from django.conf import settings
 from django.http import HttpRequest
 from django.templatetags.static import static
-from django.urls import reverse
+from django.urls import URLPattern, reverse
 from django.utils.html import format_html, strip_tags
 from django.utils.translation import gettext_lazy as _
 from wagtail import hooks
@@ -17,6 +17,7 @@ from wagtail.admin.action_menu import ActionMenuItem
 from wagtail.admin.menu import Menu, MenuItem, SubmenuMenuItem
 from wagtail.admin.ui.components import Component
 
+from . import program_access
 from .models import FooterPage
 
 
@@ -147,6 +148,16 @@ def move_the_rest_to_more(request: HttpRequest, menu_items: list[MenuItem]) -> N
         menu_items[:] = [item for item in menu_items if item.name in MAIN_MENU]
         more = Menu(items=rest)
         menu_items.append(SubmenuMenuItem(_("More"), more, name="more", icon_name="list-ul", order=20000))
+
+
+@hooks.register("register_admin_urls")
+def program_access_urls() -> list[URLPattern]:
+    return program_access.urlpatterns
+
+
+@hooks.register("register_settings_menu_item")
+def program_access_menu_item() -> MenuItem:
+    return program_access.ProgramsMenuItem()
 
 
 # There is one site, whose address comes from the environment, and one customer who may do everything.

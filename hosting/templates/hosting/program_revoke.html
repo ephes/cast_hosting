@@ -1,0 +1,15 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{% translate "Revoke access" %}{% endblock %}
+{% block content %}
+  {% translate "Revoke access" as title %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="key" only %}
+  <div class="nice-padding" style="max-width: 50rem">
+    <p>{% blocktranslate with name=token.name %}“{{ name }}” can then no longer reach your site. Its drafts stay. You cannot take this back, but you can create a new access at any time.{% endblocktranslate %}</p>
+    <form action="{% url "program_access_revoke" token.pk %}" method="post" style="display: flex; flex-wrap: wrap; gap: .75rem">
+      {% csrf_token %}
+      <button type="submit" class="button serious button-longrunning" data-controller="w-progress" data-action="w-progress#activate" data-w-progress-active-value="{% translate "One moment …" %}">{% icon name="spinner" %}<em data-w-progress-target="label">{% translate "Revoke access" %}</em></button>
+      <a class="button button-secondary" href="{% url "program_access" %}">{% translate "Cancel" context "access" %}</a>
+    </form>
+  </div>
+{% endblock %}

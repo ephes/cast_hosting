@@ -29,7 +29,7 @@ from django.core.files.storage import Storage
 from django.db.models import F, FileField, JSONField, Model
 from django.db.models.functions import Cast
 from wagtail.fields import StreamField
-from wagtail.models import Site
+from wagtail.models import ModelLogEntry, Site
 
 from . import __version__
 from .feed_import import MIN_FREE_BYTES, SteadyWriter
@@ -142,7 +142,11 @@ def _rows(model: type[Model], names: NamesOfTypes, files: Files) -> Any:
     fields = packed_fields(model)
     # The body of a page goes past Wagtail, which drops blocks that it does not know and gives others a new id.
     columns = [Cast(f.name, JSONField()) if isinstance(f, StreamField) else F(f.attname) for f in fields]
-    for values in model._base_manager.order_by("pk").values_list(*columns).iterator(chunk_size=200):
+    rows = model._base_manager.order_by("pk")
+    if model is ModelLogEntry:
+        # Wagtail's command api_tokens notes there how a token begins.
+        rows = rows.exclude(content_type__app_label="wagtailcore", content_type__model="apitoken")
+    for values in rows.values_list(*columns).iterator(chunk_size=200):
         row = {field.name: to_json(field, value, names) for field, value in zip(fields, values, strict=True)}
         if model._meta.label_lower == "wagtailcore.revision":
             number = row["content"].get("content_type")

@@ -98,10 +98,11 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 |---|---|
 | passwords of accounts | the owner has the account of the new site, see below; all others need a new password |
 | passwords of protected pages and collections | they stay closed, with a random password, until somebody sets a new one |
-| access key for the transcription service, API tokens | have to be entered or made again |
+| access key for the transcription service, [access for programs](programs.md) and its history | have to be entered or made again |
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
 | jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
+| converted videos | the sites convert none; the uploaded files are there |
 | sizes of images made for the pages, cached embeds | the import makes the sizes for all posts at its end, the rest is made when it is needed |
 | search index, index of references | built again by the import |
 | environment of the site: secret key, mail server, storage | belongs to the server |
