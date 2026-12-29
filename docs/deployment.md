@@ -344,6 +344,27 @@ A check from outside must ask for `/health/`, because `/` answers 403.
 **Going back to an earlier version opens every private site**, because that version knows no door. Take such a site offline first, or close it
 in the reverse proxy. `migrate hosting 0002` deletes the switch, the people and their devices.
 
+### A private site after a restore
+
+A copy brings back what has changed since it was made: devices that were removed, personal links that were used, the link for the family from
+before, and the switch, which may still say that the site is public. So call this after `migrate` and **before the site answers again**:
+
+```shell
+.venv/bin/python manage.py close_restored_site             # what the copy says decides
+.venv/bin/python manage.py close_restored_site --private   # the site was private at last, whatever the copy says
+```
+
+- **The site was private in the copy, or had been before:** the command closes it, removes all devices, those that wait and all personal links, and makes
+  a new link for the family. The people stay as names, also those who were removed after the copy. The editors come in with their login, send the new link and let everybody in
+  once more, or open the site again if it was open to everybody at last.
+- **It was never private in the copy:** nothing changes, and a podcast for the public stays online. The copy cannot know that the site was closed
+  after it was made. If the present database is still there, look before you replace it: with a row in `hosting_siteaccess` whose `private` is true, call the command
+  with `--private`. If it is lost, ask the owner.
+
+It says in two lines what it did, without the new link, and can run as often as you like. Each time everybody has to knock again, so it does not belong into
+an update. If it fails, the exit code is not 0: then do not start the site. The same holds for a copy under another address, whose personal links would work too.
+The logins of editors and the [access for programs](#access-for-programs) are not its business.
+
 ## Transcripts
 
 With access to a Voxhelm the page of an episode has the button "Generate transcript". Without it there is neither a
@@ -414,8 +435,8 @@ a site with a PostgreSQL database needs a process of its own.
 - **New address or language:** change the variable, run `setup_instance` again with the same
   arguments, restart.
 - **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
-  `db.sqlite3-shm`, put the copy in place and start the service again. An old WAL file next
-  to the copy damages it.
+  `db.sqlite3-shm`, put the copy in place, run `migrate` and [`close_restored_site`](#a-private-site-after-a-restore), and
+  start the service again. An old WAL file next to the copy damages it.
 - **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
   imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database

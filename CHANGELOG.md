@@ -11,6 +11,9 @@
   `export_site`; its guests, their devices and links are not in it. `import_site`, also with `--check`,
   refuses a site that already has some (`not_new`), because it would remove them. Older versions refuse packages of this one. Not with
   `MEDIA_STORAGE=s3`. **An earlier version shows a private site to everybody**: take it offline before going back. See "A private site" in `docs/deployment.md`.
+- After a restore the new command `close_restored_site` closes a site that was private, removes all devices and personal links and makes a new
+  link for the family, because the copy brings back what was removed since. Call it after `migrate` and before the site answers again;
+  sites that were never private stay as they are. See "A private site after a restore" in `docs/deployment.md`.
 - **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
   take several photos at once. django-cast of 2026-12-29, night: needs `migrate` (`cast.0111`) and `collectstatic`. Before
   going back to an earlier version run `migrate cast 0110`. Nothing of what the page remembers about uploads is in the package of

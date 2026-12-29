@@ -612,6 +612,47 @@ def test_a_personal_link_for_somebody_who_is_waiting(private, parents):
     assert uncle.get("/show/").status_code == 200 and not Device.objects.waiting().exists()
 
 
+# AFTER A RESTORE
+# ----------------------------------------------------------------------------
+def close_restored_site(capsys, *options: str) -> str:
+    capsys.readouterr()
+    call_command("close_restored_site", *options)
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize("private_in_the_copy", [True, False])
+def test_a_restored_site_forgets_who_was_let_in(private_in_the_copy, grandma, private, parents, capsys):
+    """The copy knows devices that were removed since, links that were used since, and an old switch."""
+    link = personal_link(parents, name="Onkel Kurt")
+    waiting = knock(private, "Opa")
+    SiteAccess.switch(private=private_in_the_copy)
+
+    said = close_restored_site(capsys)
+    assert "Devices removed: 2" in said and "Personal links removed: 1" in said and "People kept as names: 2" in said
+    assert SiteAccess.current().knock_key not in said
+    for client in (grandma, waiting, browser()):
+        assert client.get("/show/")["X-Door"] == "closed"
+        assert "Dieser Link gilt nicht mehr" in client.get(private).text
+    assert browser().post(link).status_code == 403
+    assert parents.get("/show/").status_code == 200
+    page = parents.get("/cms/private-site/").text
+    assert "Oma Inge" in page and "Onkel Kurt" in page and page.count("Noch kein Gerät") == 2
+
+    # As often as you like. Whoever has the new link knocks again.
+    key = SiteAccess.current().knock_key
+    assert "Devices removed: 0" in close_restored_site(capsys)
+    assert SiteAccess.current().private and SiteAccess.current().knock_key != key
+    knock(f"/?invite={SiteAccess.current().knock_key}")
+
+
+def test_a_restored_site_that_was_never_private_stays_open(capsys):
+    assert "nothing changed" in close_restored_site(capsys)
+    assert browser().get("/show/").status_code == 200 and not SiteAccess.objects.exists()
+    # It was closed after the copy was made, which only the caller can know.
+    assert "is closed" in close_restored_site(capsys, "--private")
+    assert browser().get("/show/").status_code == 403
+
+
 # THE PARENTS
 # ----------------------------------------------------------------------------
 def test_parents_come_in_with_their_login(private):
