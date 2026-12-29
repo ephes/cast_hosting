@@ -160,8 +160,9 @@ def _check_new_site() -> None:
         if model._meta.label_lower not in IN_A_NEW_SITE and model._base_manager.exists()
     ]
     # The start page, the podcast and Wagtail's root, and one version of each of the two. Sites from before there were
-    # pages for the footer have none; all others have two drafts, also with one version.
-    drafts = min(FooterPage.objects.not_live().count(), 2)
+    # pages for the footer have none; all others have two drafts without a text, also with one version.
+    empty = FooterPage.objects.not_live().filter(body="").select_related("latest_revision")
+    drafts = min(sum(not page.get_latest_revision_as_object().body for page in empty), 2)
     pages, versions = Page.objects.count() - drafts, Revision.objects.count() - drafts
     if pages > 3 or versions > 2 or get_user_model().objects.count() > 1:
         used.append("more pages, versions or accounts")

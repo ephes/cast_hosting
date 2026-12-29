@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from wagtail.models import Page, PageViewRestriction
 
 from hosting.models import FooterPage
+from hosting.package_format import PackageError
+from hosting.site_import import _check_new_site
 
 from .conftest import PASSWORD
 
@@ -52,6 +54,21 @@ def test_a_site_from_before_stays_as_it_is(setup_instance):
     setup_instance()
     assert not FooterPage.objects.exists()
     assert Podcast.objects.get().comments_enabled
+
+
+@pytest.mark.parametrize("only_in_the_version", [False, True])
+def test_a_site_with_a_written_draft_is_not_new(site, only_in_the_version):
+    """import_site would delete the text."""
+    _check_new_site()
+    FooterPage.objects.get(slug="datenschutz").delete()
+    page = FooterPage.objects.get(slug="impressum")
+    page.body = "<p>Eva Beispiel</p>"
+    if not only_in_the_version:
+        page.save()
+    new = page.save_revision()  # as the autosave does it: there is still one version
+    page.revisions.exclude(pk=new.pk).delete()
+    with pytest.raises(PackageError):
+        _check_new_site()
 
 
 def test_comments_start_switched_off(site):
