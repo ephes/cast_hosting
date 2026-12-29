@@ -482,6 +482,12 @@ def test_files_can_be_in_a_bucket(package, the_site, settings, monkeypatch, tmp_
     assert not list(tmp_path.glob("changed*"))
 
 
+def another_disk(source, target, move=os.replace) -> None:
+    if Path(source).parent != Path(target).parent:
+        raise OSError(errno.EXDEV, "another disk")
+    move(source, target)
+
+
 def test_no_file_is_overwritten(old_site, tmp_path):
     there = tmp_path / "there.zip"
     there.write_text("mine")
@@ -489,6 +495,18 @@ def test_no_file_is_overwritten(old_site, tmp_path):
     assert json.loads(lines[-1])["code"] == "target"
     assert there.read_text() == "mine"
     assert not (old_site.directory / "tmp/export-site").exists()
+
+
+@pytest.mark.parametrize("other_disk", [False, True])
+def test_a_file_beside_the_package_stays(other_disk, the_site, monkeypatch, tmp_path):
+    there = tmp_path / "site.zip.part"
+    there.write_text("mine")
+    if other_disk:
+        monkeypatch.setattr(site_export.os, "replace", another_disk)
+    export_site(tmp_path / "site.zip", lambda *_: None, full_speed=True)
+    assert there.read_text() == "mine"
+    assert {path.name for path in tmp_path.iterdir()} == {"site.zip", "site.zip.part"}
+    assert (tmp_path / "site.zip").stat().st_mode & 0o777 == 0o600
 
 
 def test_unfinished_files_are_where_no_backup_looks(package, the_site, settings, monkeypatch, tmp_path):
@@ -513,13 +531,6 @@ def test_unfinished_files_are_where_no_backup_looks(package, the_site, settings,
     (data / "site.zip").unlink()
 
     # The finished file cannot be moved to another disk.
-    move = os.replace
-
-    def another_disk(source, target) -> None:
-        if Path(source).parent != Path(target).parent:
-            raise OSError(errno.EXDEV, "another disk")
-        move(source, target)
-
     monkeypatch.setattr(site_export.os, "replace", another_disk)
     export_site(tmp_path / "site.zip", lambda *_: None, full_speed=True)
     assert content(tmp_path / "site.zip") == content(package)

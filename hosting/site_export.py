@@ -11,6 +11,7 @@ import math
 import os
 import shutil
 import stat
+import tempfile
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -225,14 +226,19 @@ def _pack(
 
 def _place_for_unfinished(target: Path, work: Path) -> Path:
     """In the work directory, where no backup takes it and the next export finds what a killed one left."""
-    inside, beside = work / "package", target.with_name(f"{target.name}.part")
+    inside = work / "package"
     inside.touch()
+    # A name that nobody has yet: a file beside the target may belong to somebody else.
+    descriptor, name = tempfile.mkstemp(prefix=f"{target.name}.", suffix=".part", dir=target.parent)
+    os.close(descriptor)
+    beside = Path(name)
     try:
         os.replace(inside, beside)
     except OSError as error:
-        if error.errno != errno.EXDEV:
-            raise
-        return beside  # another disk, to which a finished file cannot be moved
+        if error.errno == errno.EXDEV:
+            return beside  # another disk, to which a finished file cannot be moved
+        beside.unlink()
+        raise
     beside.unlink()
     return inside
 

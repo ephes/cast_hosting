@@ -173,7 +173,7 @@ As the user of the site and with its variables, like every command in [deploymen
 - **`export_site`** runs beside the site and keeps nobody from writing. All rows come from one moment. The files on
   the disk are held for this moment with hard links in `DATA_DIR/tmp/export-site`, so one that is deleted
   meanwhile is still in the package. The package appears under its name when it is complete; until
-  then it is in that directory too, or, if the target is on another disk, beside the target with the ending `.part`. A file that is already there is not overwritten. Only the user of the site can read it.
+  then it is in that directory too, or, if the target is on another disk, beside the target under its name with a random part and the ending `.part`. No file that is already there is overwritten or removed. After a kill delete that `.part` by hand. Only the user of the site can read it.
 - **`import_site`** needs a site after `migrate` and `setup_instance`, into which nobody has put anything. A look at the
   CMS does no harm, and neither do changes of the own account, which stays. But a theme that somebody chose there, settings of the newsletter or of transcripts, and
   collections of the customer would be lost, so the site counts as not new (`not_new`). The directory or bucket for its files has to be new too: it never replaces a file. It unpacks the media to `DATA_DIR/tmp/import-site`, checks everything, moves the files to
@@ -188,7 +188,7 @@ As the user of the site and with its variables, like every command in [deploymen
 - **Unfinished files** are only in `DATA_DIR/tmp`. Leave this directory out of backups: a file that grows while it is
   copied can spoil one. Put the package there too (create the directory with mode `0700` if it is missing; not into the two directories above, which the commands empty) or outside of
   `DATA_DIR`, and delete it when it is no longer needed; the commands never do. After an error or a stop they remove their
-  files, and after a kill the next start of the same command does.
+  files, and after a kill the next start of the same command does, except for a `.part` on another disk.
 - **Speed and space:** both write 10 MB per second at most and leave 5 GB free, because other sites share the
   disk. With `--full-speed`, for example in a desktop app, they do neither. The export needs the size of the
   media once more, the import too: files are moved to their places, not copied. Memory stays at about 150 MB, however large the files are.
