@@ -24,7 +24,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
-from django.db import OperationalError
+from django.db import OperationalError, connection
 from django.db.models import FileField
 from django.test import Client
 from django.urls import Resolver404, get_resolver, resolve
@@ -586,6 +586,24 @@ def test_personal_links_end(private, parents):
     assert parents.post(third)["Location"] == "/" and GuestLink.objects.exists()  # tried out by the parents
     guest.delete()
     assert browser().post(third).status_code == 403
+
+
+def test_a_new_personal_link_at_the_same_moment(private, parents):
+    """The parents make a new one after the old one was looked up and before it is used up. PostgreSQL allows that."""
+    old, new = personal_link(parents, name="Onkel Kurt"), []
+    renew = f"/cms/private-site/guests/{Guest.objects.get().pk}/link/"
+
+    def renew_in_between(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if not new and sql.startswith("SELECT") and "hosting_guestlink" in sql:
+            new.append("")  # not once more for the queries of the new link
+            new[0] = personal_link(parents, renew)
+        return result
+
+    with connection.execute_wrapper(renew_in_between):
+        assert browser().post(old).status_code == 403
+    assert not Device.objects.exists()
+    assert browser().post(new[0]).status_code == 302
 
 
 def test_a_personal_link_for_somebody_who_is_waiting(private, parents):

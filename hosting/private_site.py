@@ -240,7 +240,8 @@ def welcome(request: HttpRequest, key: str) -> HttpResponse:
     if request.method == "POST":
         with transaction.atomic():
             link = links.select_related("guest").first()
-            if link is not None and GuestLink.objects.filter(pk=link.pk).delete()[0]:
+            # With the key once more: the editors may have made a new link since, which has to stay.
+            if link is not None and links.filter(pk=link.pk).delete()[0]:
                 old = request.COOKIES.get(settings.GUEST_COOKIE_NAME, "")
                 Device.objects.filter(key_hash=hash_of(old), guest=None).delete()  # has knocked before
                 response = HttpResponseRedirect("/")
