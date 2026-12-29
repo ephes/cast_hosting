@@ -97,6 +97,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "hosting.addresses.old_addresses_middleware",  # after the redirects of Wagtail, which come from the inside
     *CAST_MIDDLEWARE,
     "hosting.storage.feed_media_middleware",
 ]

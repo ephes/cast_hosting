@@ -91,6 +91,29 @@ was an author gets its title as the author if nobody has edited the page yet. A 
 that somebody deleted is created again, without episodes, unless the site has a blog: it may be a
 [site that moved here](#move-a-whole-site) and never had a podcast.
 
+## Addresses of the feeds
+
+The feeds have the name of the podcast page in their address, `/show/` at first. When the customer publishes the page under another
+name, every earlier address leads to the newest one for good (301): the page, its episodes with their transcripts, and all
+feeds in every format, however often the name changes. The GUIDs of the episodes stay, so podcast apps go on without loading
+anything twice. Wagtail notes the earlier names in its redirects (in the CMS under "Redirects"), which also move with a
+[package](site-package.md); whoever deletes one there gives up this address. A new podcast that takes an old name gets its
+address. Wagtail notes nothing while the page is offline: rename it while it is online.
+
+```shell
+.venv/bin/python manage.py feed_addresses
+```
+
+prints the feeds that everybody can read as one line of JSON, for a management site that shows them:
+
+```json
+[{"title": "My podcast", "kind": "podcast",
+  "feeds": ["https://my-podcast.example.com/show/feed/podcast/mp3/rss.xml", "https://my-podcast.example.com/show/feed/podcast/mp3/atom.xml"]}]
+```
+
+`kind` is `podcast` or `blog`; a site can have several of both, or none. The first of the `feeds` is the one for podcast directories. The list is
+empty as long as the podcast has no published episode with an audio. What is offline or closed is missing.
+
 ## Move a podcast here
 
 After `setup_instance`, also while the site is running:

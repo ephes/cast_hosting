@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A podcast can get another name without losing its subscribers. The earlier addresses of all its feeds and of the
+  transcripts lead to the new ones for good, also after several changes, as those of its pages did already; they ended with 404.
+  The new command `feed_addresses` prints the feeds that are really public as JSON. No migration; it also
+  works for podcasts that were renamed before.
 - `import_site`, also with `--check`, refuses a site whose theme, newsletter, transcripts or collections somebody has
   already set up (`not_new`). It took such a site for new and replaced the settings. Rows with defaults that a look at the CMS leaves
   behind do no harm.
