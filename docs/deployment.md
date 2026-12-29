@@ -95,8 +95,8 @@ The command reads the feed of the old host and takes over
 - after that the chapters, transcripts and people of the episodes, see below.
 
 Show notes keep text, simple formatting and links; pictures, players and scripts go. The
-first paragraph is the text in the list of episodes. An episode with M4A, Ogg or Opus audio is in the feed of that format, for
-example `/show/feed/podcast/m4a/rss.xml`.
+first paragraph is the text in the list of episodes. Each feed has all episodes, whatever the
+format of their audio.
 
 - `--limit 3` takes only the three newest episodes.
 - `--dry-run` reads the feed, says what would happen and changes nothing.

@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from cast.forms import AudioForm
+from cast.forms import AudioForm, AudioUploadForm
 from cast.models import Audio, Episode, Podcast
 from cast.models.pages import CustomEpisodeForm
 from cast.podcast_form import GuidedPodcastForm
@@ -76,13 +76,19 @@ def show_categories() -> None:
 
 
 def ask_for_a_file() -> None:
-    """An audio without a file can be published too, and then nobody can hear the episode and no feed has it."""
+    """An audio without a file can be published too, and then nobody can hear the episode and no feed has it.
+
+    The form for a new audio has one field for the file, the one for editing has a field for each format.
+    """
+    AudioUploadForm.base_fields["file"].error_messages["required"] = _("Choose the file with your audio.")
     check_the_rest = AudioForm.clean
 
     def clean(form: AudioForm) -> dict[str, Any]:
         cleaned_data = check_the_rest(form)
         # A file that was refused has its own error.
-        if not any(form.cleaned_data.get(name) or name in form.errors for name in Audio.audio_formats):
+        if "mp3" in form.fields and not any(
+            form.cleaned_data.get(name) or name in form.errors for name in Audio.audio_formats
+        ):
             form.add_error("mp3", _("Choose the file with your audio."))
         return cleaned_data
 
@@ -95,7 +101,7 @@ def simplify_editing() -> None:
     Episode.base_form_class = EpisodeForm
     # A window to search or upload an audio, instead of a list of all of them.
     register_form_field_override(ForeignKey, to=Audio, override={"widget": AdminAudioChooser})
-    AudioForm.field_order = ["title", "mp3", "m4a", "oga", "opus"]  # what an upload needs comes first
+    AudioForm.field_order = ["title", "mp3", "m4a", "oga", "opus"]
     AudioForm.base_fields["mp3"].help_text = _("One file is enough. Every app and browser plays MP3.")
     ask_for_a_file()
     init_new_page.connect(fill_new_episode)

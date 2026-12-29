@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- django-cast of 2026-12-29. Every feed has all episodes, each with the file there is: one with an M4A was missing in the
+  MP3 feed, which is the one that Apple Podcasts and Spotify get. Addresses and GUIDs stay. The show notes in the feed
+  are only the text of the episode, and `itunes:explicit` says `true` or `false`. A new audio has one field for its
+  file, whatever the format, and an error shows at once, also on a phone. The feed names only transcripts that exist.
+  Needs `migrate` (up to `cast.0108`, which copies the images of galleries to a new table) and `collectstatic`.
 - A whole site fits into one file: `export_site` writes it while the site is running, `import_site` puts it into a new
   site. It holds pages with drafts, versions and planned episodes, audio, images, transcripts, chapters, people,
   comments, newsletter, theme and settings, but no passwords and keys. It works between SQLite and PostgreSQL in both

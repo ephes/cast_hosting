@@ -80,10 +80,10 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 
 | Content | Models |
 |---|---|
-| pages with drafts, versions, planned dates, tags, categories, seasons and people | `wagtailcore.page`, `.revision`, `cast.homepage`, `.blog`, `.podcast`, `.post`, `.episode`, `.season`, `.postcategory`, `.posttag`, `.episodecontributor`, `.post_images`, `.post_videos`, `.post_galleries`, `.post_audios`, `.post_categories`, `taggit.tag`, `.taggeditem`, `wagtailredirects.redirect`, `wagtailforms.formsubmission` |
+| pages with drafts, versions, planned dates, tags, categories, seasons and people | `wagtailcore.page`, `.revision`, `cast.homepage`, `.blog`, `.podcast`, `.post`, `.episode`, `.season`, `.postcategory`, `.posttag`, `.episodecontributor`, `.post_images`, `.post_videos`, `.post_gallery_images`, `.post_audios`, `.post_categories`, `taggit.tag`, `.taggeditem`, `wagtailredirects.redirect`, `wagtailforms.formsubmission` |
 | identity of the episodes for podcast apps (GUID) | `uuid` in `cast.post`, `external_guid` in `cast.episode` |
 | audio, chapters, transcripts | `cast.audio`, `.chaptermark`, `.transcript`, `.transcriptspeakermapping`, `.transcriptglossaryterm` |
-| images, galleries, cover, video, documents | `wagtailimages.image`, `cast.gallery`, `.gallery_images`, `.itunesartwork`, `.video`, `wagtaildocs.document`, `wagtailcore.collection` |
+| images, cover, video, documents | `wagtailimages.image`, `cast.itunesartwork`, `.video`, `wagtaildocs.document`, `wagtailcore.collection` |
 | people | `cast.contributor`, `.contributorlink`, `.contributorvoicereference` |
 | comments of visitors, what the spam filter learned | `django_comments.comment`, `.commentflag`, `threadedcomments.threadedcomment`, `cast_comments.commentauthormeta`, `cast.spamfilter` |
 | newsletter: settings, subscribers with the proof of their consent, what was sent | `cast.newslettersettings`, `.newslettersubscriber`, `.newsletterissue`, `.newsletterdelivery` |
@@ -100,6 +100,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | access key for the transcription service, API tokens | have to be entered or made again |
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
 | jobs of the transcription service | finished transcripts are there; one that was in progress has to be started again |
+| tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
 | sizes of images made for the pages, cached embeds | made again when they are needed |
 | search index, index of references | built again by the import |
 | environment of the site: secret key, mail server, storage | belongs to the server |

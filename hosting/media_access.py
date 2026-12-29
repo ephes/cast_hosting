@@ -14,7 +14,7 @@ from typing import Any
 
 from cast.audio_access import page_grants_audio_access, page_is_unrestricted_public, request_may_view_page
 from cast.media_permissions import audio_permission_policy, get_image_permission_policy, video_permission_policy
-from cast.models import Audio, Episode, Gallery, Post, Transcript, Video
+from cast.models import Audio, Episode, Post, Transcript, Video
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import IntegerField, Model, Q, QuerySet
@@ -82,8 +82,7 @@ def pages_with(media: list[Media]) -> QuerySet[Page] | None:
     if uses.exclude(base_content_type=page_type).exists():
         return None  # for example the picture of a person
     pages = uses.filter(base_content_type=page_type).values(page=Cast("object_id", IntegerField()))
-    galleries = Gallery.images.through.objects.filter(image__in=media).values("gallery")
-    with_gallery = Post.galleries.through.objects.filter(gallery__in=galleries).values("post")
+    with_gallery = Post.gallery_images.through.objects.filter(image__in=media).values("post")
     return Page.objects.filter(Q(pk__in=pages) | Q(pk__in=with_gallery)).order_by()
 
 

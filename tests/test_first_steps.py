@@ -125,7 +125,7 @@ def test_publish_is_the_visible_button(editor):
 
 def test_upload_asks_for_the_file_after_the_title(editor):
     form = editor.get("/cms/audio/audio/add/").context["form"]
-    assert list(form.fields)[:2] == ["title", "mp3"]
+    assert list(form.fields)[:2] == ["title", "file"]
 
 
 def test_an_audio_needs_a_file(editor, silence):
@@ -139,16 +139,19 @@ def test_an_audio_needs_a_file(editor, silence):
     answer = upload()
     assert answer["step"] == "chooser" and "Wähle die Datei mit deinem Audio aus." in answer["html"]
     # A file that is refused has only its own error.
-    refused = upload(mp3=ContentFile(b"text", "ton.mp3"))
+    refused = upload(file=ContentFile(b"text", "ton.mp3"))
     assert refused["step"] == "chooser" and "Wähle die Datei" not in refused["html"]
     assert not Audio.objects.exists()
-    assert upload(mp3=ContentFile(silence, "ton.mp3"))["step"] == "audio_chosen"
+    assert upload(file=ContentFile(silence, "ton.mp3"))["step"] == "audio_chosen"
 
     # The file that is there is enough to change the title.
     audio = Audio.objects.get()
     assert editor.post(f"/cms/audio/audio/edit/{audio.pk}/", {"title": "Neuer Titel"}).status_code == 302
     audio.refresh_from_db()
     assert audio.title == "Neuer Titel" and audio.mp3
+    # Taking the only file away is no way around it.
+    without = editor.post(f"/cms/audio/audio/edit/{audio.pk}/", {"title": "Ohne", "mp3-clear": "on"})
+    assert "Wähle die Datei mit deinem Audio aus." in without.text
 
 
 def body(*blocks):

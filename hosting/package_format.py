@@ -32,10 +32,10 @@ PACKED = tuple(
         "admin": "logentry",
         "auth": "group group_permissions user user_groups user_user_permissions",
         "cast": "audio blog chaptermark contributor contributorlink contributorvoicereference episode "
-        "episodecontributor gallery gallery_images homepage itunesartwork newsletterdelivery newsletterissue "
-        "newslettersettings newslettersubscriber podcast post post_audios post_categories post_galleries "
-        "post_images post_videos postcategory posttag season spamfilter templatebasedirectory transcript "
-        "transcriptglossaryterm transcriptspeakermapping video voxhelmsettings",
+        "episodecontributor homepage itunesartwork newsletterdelivery newsletterissue "
+        "newslettersettings newslettersubscriber podcast post post_audios post_categories "
+        "post_gallery_images post_images post_videos postcategory posttag season spamfilter "
+        "templatebasedirectory transcript transcriptglossaryterm transcriptspeakermapping video voxhelmsettings",
         "cast_comments": "commentauthormeta",
         "django_comments": "comment commentflag",
         "taggit": "tag taggeditem",
@@ -61,6 +61,10 @@ LEFT_OUT = {
     "wagtailcore.apitoken",
     "wagtailcore.uploadedfile",
     "cast.transcriptgeneration",
+    # Unused since django-cast's migration 0106, which copied them to cast.post_gallery_images
+    "cast.gallery",
+    "cast.gallery_images",
+    "cast.post_galleries",
     # made again when somebody needs them, or by the import
     "wagtailembeds.embed",
     "wagtailimages.rendition",

@@ -52,7 +52,7 @@ def post_episode(setup_instance, site_client, silence):
         assert site_client.post("/cms/login/", {"username": "redaktion", "password": PASSWORD}).status_code == 302
 
         upload = SimpleUploadedFile("folge-1.mp3", silence, content_type="audio/mpeg")
-        response = site_client.post(reverse("castaudio:add"), {"title": "Folge 1", "mp3": upload, "chaptermarks": ""})
+        response = site_client.post(reverse("castaudio:add"), {"title": "Folge 1", "file": upload, "chaptermarks": ""})
         assert response.status_code == 302, response.context["form"].errors
         audio = Audio.objects.get()
 
@@ -130,6 +130,22 @@ def test_posted_episode_is_in_the_feed_with_a_full_audio_address(episode, site_c
     audio = site_client.get(urlsplit(enclosure["url"]).path)
     assert audio.status_code == 200
     assert b"".join(audio.streaming_content) == silence
+
+
+def test_one_feed_has_every_episode_with_the_file_there_is(episode, site_client, silence):
+    audio = Audio(title="Folge 2", m4a=SimpleUploadedFile("folge-2.m4a", silence), duration=timedelta(seconds=1))
+    audio.save(duration=False)
+    second = Episode(title="Folge 2", slug="folge-2", podcast_audio=audio, body=episode.body, explicit=2)
+    Podcast.objects.get().add_child(instance=second)
+    second.save_revision().publish()
+
+    for address in (FEED, FEED.replace("mp3", "m4a")):
+        items = ElementTree.fromstring(site_client.get(address).content).findall("channel/item")
+        types = {item.findtext("title"): item.find("enclosure").get("type") for item in items}
+        assert types == {"Folge 1": "audio/mpeg", "Folge 2": "audio/mp4"}
+        for item in items:
+            assert item.findtext("{*}explicit") == "false"
+            assert "Hallo" in item.findtext("description") and "Folge" not in item.findtext("description")
 
 
 @pytest.mark.parametrize("theme", [slug for slug, _label in get_template_base_dir_choices()])

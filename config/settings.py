@@ -270,6 +270,13 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 # django-cast's own player; the alternative loads files from another host.
 CAST_AUDIO_PLAYER = "custom"
 CAST_AUDIO_PLAYER_COMPACT_ON_PHONES = True
+# Whoever submits a feed to the podcast apps gets all episodes, each with the file there is, only the text
+# of an episode as its show notes, and "true" or "false" as Apple wants it.
+CAST_FEED_ALL_EPISODES = True
+CAST_FEED_BODY_ONLY = True
+CAST_FEED_EXPLICIT_TRUE_FALSE = True
+# One field for a new audio, which knows the format by itself.
+CAST_AUDIO_UPLOAD_SINGLE_FILE = True
 CSRF_FAILURE_VIEW = "cast.views.defaults.csrf_failure"
 
 REST_FRAMEWORK = {

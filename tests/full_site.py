@@ -13,7 +13,6 @@ from cast.models import (
     ContributorLink,
     Episode,
     EpisodeContributor,
-    Gallery,
     HomePage,
     ItunesArtWork,
     NewsletterDelivery,
@@ -107,8 +106,6 @@ def fill() -> None:
     document = get_document_model().objects.create(title="Notizen", file=ContentFile(b"notes", "notes.txt"))
     video = Video(user=owner, title="Film", original=ContentFile(b"video", "film.mp4"))
     video.save(poster=False)
-    gallery = Gallery.objects.create()
-    gallery.images.set([red, blue])
 
     audios = []
     for number in (1, 2):
@@ -177,7 +174,6 @@ def fill() -> None:
     first.categories.add(PostCategory.objects.create(name="Technik", slug="technik"))
     first.contributor_assignments.add(EpisodeContributor(contributor=eva, link=link, role="guest"))
     first.save_revision(user=owner).publish()
-    first.galleries.add(gallery)
     # A block that this version does not know, and one without an id: Wagtail would change both.
     unknown = [*body, {"type": "from-the-future", "value": {"b": 1, "a": 2}}, {"type": "detail", "value": []}]
     table = Episode._meta.get_field("body").model._meta.db_table
