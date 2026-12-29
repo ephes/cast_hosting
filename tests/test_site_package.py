@@ -540,7 +540,11 @@ def test_unfinished_files_are_where_no_backup_looks(package, the_site, settings,
 
 
 def test_an_import_unpacks_where_no_backup_looks(package, the_site, settings):
-    data, before = Path(settings.DATA_DIR), set(the_site()[1])
+    data = Path(settings.DATA_DIR)
+    lock = data / "upload-locks/of-an-upload"  # stays after every upload
+    lock.parent.mkdir(exist_ok=True)
+    lock.touch()
+    before = {path for path in data.rglob("*") if path.is_file()}
 
     def look(step: str, *_: int) -> None:
         if step == "check":
