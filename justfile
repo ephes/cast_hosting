@@ -25,11 +25,12 @@ test-postgres *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
     export LC_ALL=C
-    dir=$(mktemp -d /tmp/guestcache-pg.XXXXXX)
+    dir=$(mktemp -d /tmp/cast-hosting-pg.XXXXXX)
     trap 'pg_ctl -D "$dir/data" -m immediate stop >/dev/null || true; rm -rf "$dir"' EXIT
     initdb -D "$dir/data" -E UTF8 --auth=trust >/dev/null
     pg_ctl -D "$dir/data" -w -l "$dir/log" -o "-c listen_addresses='' -k $dir -c fsync=off" start >/dev/null
     GUESTCACHE_TEST_PG="$dir:5432" just test-guestcache {{ARGS}}
+    SITE_PACKAGE_TEST_PG="$dir" uv run pytest tests/test_site_package.py -k nothing_is_lost
 
 check: lint test
 

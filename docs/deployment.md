@@ -145,6 +145,17 @@ free space; a file that the old host no longer has does not stop it. It writes a
 with 10 MB per second at most, block by block onto the disk, because it shares the disk with
 the other instances of the host.
 
+## Move a whole site
+
+```shell
+.venv/bin/python manage.py export_site /path/to/my-podcast.zip   # in the old site, while it is running
+.venv/bin/python manage.py import_site /path/to/my-podcast.zip   # in a new one, after setup_instance
+```
+
+One file takes everything along, also drafts, planned episodes, comments and settings, and it does not matter
+which of the two databases a site uses. [site-package.md](site-package.md) describes the file, what is not in
+it, and the output of the commands for other programs.
+
 ## Login without a password
 
 A management site can sign the customer in with a link to

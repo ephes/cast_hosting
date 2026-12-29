@@ -56,6 +56,9 @@ just manage import_feed https://old-host.example.com/feed.xml --limit 3
 This copies texts, cover, episodes, audio, chapters, transcripts and people from the feed of
 the old host and keeps the GUIDs. [More about it](docs/deployment.md#move-a-podcast-here)
 
+A whole site goes from one installation to another, also between SQLite and PostgreSQL, in one file:
+`export_site` and `import_site` ([docs/site-package.md](docs/site-package.md)).
+
 ## Run it for customers
 
 [docs/deployment.md](docs/deployment.md) lists all variables and the commands to set

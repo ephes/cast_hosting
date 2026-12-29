@@ -221,6 +221,8 @@ if MEDIA_STORAGE == "s3":
             "signature_version": "s3v4",
             "querystring_auth": False,
             "file_overwrite": False,
+            # Reading a longer file goes over a temporary one. Without a limit all of it would be in memory.
+            "max_memory_size": 10 * 1024**2,
             "object_parameters": {"CacheControl": "max-age=604800"},
         },
     }

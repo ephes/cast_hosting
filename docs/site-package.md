@@ -39,6 +39,7 @@ directories are not allowed. Paths use `/` and UTF-8.
     {"path": "content/cast.episode.jsonl", "size": 48211, "sha256": "…"},
     {"path": "media/cast_audio/first.mp3", "size": 31457280, "sha256": "…"}
   ],
+  "last_keys": {"wagtailcore.page": 57},
   "missing": ["media/cast_audio/lost.mp3"]
 }
 ```
@@ -46,6 +47,8 @@ directories are not allowed. Paths use `/` and UTF-8.
 - `files` names every other entry of the ZIP file, with its size in bytes and the SHA-256 of its
   content in hexadecimal. An entry that is not named, or a name without an entry, makes the package invalid.
 - `missing` names files that the database of the old site knows and its storage no longer had.
+- `last_keys` has the highest primary key that was ever given, for models whose newest rows are deleted. New
+  rows go on after it. Otherwise a new page could get the comments and the history of a deleted one.
 - `site` is what a new site for this package should be created with.
 - `migrations` has the state of the database schema. It decides whether a site can read the package,
   see [Older and newer packages](#older-and-newer-packages). The versions in `software` are for people.
@@ -145,3 +148,68 @@ A package is refused, and nothing changed, if one of these is not true:
 
 `format_version` goes up when an older reader would misread a package. New models and fields do
 not need that; `migrations` covers them.
+
+## The commands
+
+As the user of the site and with its variables, like every command in [deployment.md](deployment.md):
+
+```shell
+.venv/bin/python manage.py export_site /path/to/my-podcast.zip
+.venv/bin/python manage.py import_site /path/to/my-podcast.zip
+```
+
+- **`export_site`** runs beside the site and keeps nobody from writing. All rows come from one moment. The files on
+  the disk are held for this moment with hard links in `DATA_DIR/export-site`, so one that is deleted
+  meanwhile is still in the package. The package appears under its name when it is complete; until
+  then it ends with `.part`. A file that is already there is not overwritten. Only the user of the site can read it.
+- **`import_site`** needs a site after `migrate` and `setup_instance`, into which nobody has put anything. A look at the
+  CMS does no harm. The directory or bucket for its files has to be new too: it never replaces a file. It unpacks to `DATA_DIR/import-site`, checks everything, moves the files to
+  their places and replaces all rows in one transaction. After an error or a stop the site is as new as before. After
+  a kill or a power cut the database is unchanged too; the next start removes the files that are left over.
+  The site may run, but should not be handed over before the end.
+- **Speed and space:** both write 10 MB per second at most and leave 5 GB free, because other sites share the
+  disk. With `--full-speed`, for example in a desktop app, they do neither. The export needs the size of the
+  media once more, the import too: files are moved to their places, not copied. Memory stays at about 150 MB, however large the files are.
+- With `MEDIA_STORAGE=s3` files are read from the bucket and written to it. One at a time goes over the temporary directory of the system. If one is deleted during the export, that
+  ends with `changed`.
+
+### For programs that call them
+
+With `--progress-json` each line on standard output is a JSON object, as with `import_feed`: `name`, `state`
+(`running`, `ok`, `failed`), `message`, `current`, `total`. At most one line per second and step.
+
+| Command | Steps |
+|---|---|
+| `export_site` | `content` (tables), `files` (bytes), `result` |
+| `import_site` | `check` (bytes), `files` (files), `content` (rows; after the last one the indexes are built), `result` |
+
+The last line is the result:
+
+```json
+{"name": "result", "state": "ok", "code": "imported", "message": "The site is here.",
+ "texts": {"en": "The site is here.", "de": "Die Seite ist da."},
+ "notes": [{"en": "Missing files: 1. The old site had lost them already.", "de": "Fehlende Dateien: 1. Sie waren schon auf der alten Seite verloren."}]}
+```
+
+`texts` and `notes` are sentences for the customer; they name no paths. `message` is the text in the language of the site. The
+exit code is 0 for `ok` and 1 for everything else. Details for the log are on standard error. Without a result line
+the command was stopped from outside.
+
+| `code` | From | What to do |
+|---|---|---|
+| `exported`, `imported` | | done |
+| `busy` | both | another export or import of this site runs: later again |
+| `no_space` | both | make space, then again |
+| `not_migrated` | both | `migrate`, then again |
+| `failed` | both | look into the log |
+| `target` | export | another path: there is a file already, or no directory |
+| `changed` | export | again |
+| `not_set_up` | import | `setup_instance`, then again |
+| `not_new` | import | a new site, also with new storage; after a run without a result line it means that this one was finished |
+| `no_package`, `damaged` | import | upload again |
+| `invalid` | import | new export; look into the log, because an export should never make such a package |
+| `newer` | import | update this site, then again |
+| `older` | import | see [Older and newer packages](#older-and-newer-packages) |
+
+To create the new site, read `site` from `manifest.json`: `language` and `time_zone` for its variables, `title` and
+`theme` for `setup_instance` (the package brings its own title and theme, so any will do).

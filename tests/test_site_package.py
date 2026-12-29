@@ -1,0 +1,713 @@
+"""Export a whole site, import it into a new one, and compare.
+
+The sites are processes of their own with a database on the disk, as on a server. SITE_PACKAGE_TEST_PG, the
+directory with the socket of a PostgreSQL server, adds the way over PostgreSQL (``just test-postgres``).
+"""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+from cast.models import Audio, Episode, Podcast, Post
+from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import Storage, default_storage
+from django.core.management import CommandError, call_command
+from django.db import migrations
+from django.db.models import CASCADE, CharField, ForeignKey
+from wagtail.models import Page, PageViewRestriction
+
+import hosting
+from hosting import package_format, site_import
+from hosting.package_format import LEFT_OUT, OF_THE_SERVER, PACKED, TEXTS, PackageError, packed_models
+from hosting.site_export import export_site
+from hosting.site_import import import_site
+
+from .conftest import PASSWORD
+from .full_site import SECRETS
+
+CODE = Path(__file__).parent.parent
+ADDRESS = "https://a.example.com"
+POSTGRES = os.environ.get("SITE_PACKAGE_TEST_PG", "")
+
+
+# SITES OF THEIR OWN
+# ----------------------------------------------------------------------------
+class SiteOnDisk:
+    def __init__(self, directory: Path, database: str = "", address: str = ADDRESS) -> None:
+        self.directory = directory
+        self.environment = os.environ | {
+            "DJANGO_READ_DOT_ENV_FILE": "false",
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "DJANGO_SECRET_KEY": "test-only",
+            "DJANGO_LANGUAGE_CODE": "de",
+            "DATA_DIR": str(directory),
+            "SITE_URL": address,
+            "DATABASE_URL": database or f"sqlite:///{directory / 'db.sqlite3'}",
+        }
+
+    def run(self, *command: str, text: str = "", code: int = 0) -> str:
+        done = subprocess.run(
+            [sys.executable, *command], env=self.environment, cwd=CODE, input=text, capture_output=True, text=True
+        )
+        assert done.returncode == code, done.stdout + done.stderr
+        return done.stdout
+
+    def manage(self, *command: str, **options) -> str:
+        return self.run("manage.py", *command, **options)
+
+    def python(self, code: str) -> str:
+        return self.run("-c", f"import django; django.setup()\n{code}")
+
+    def set_up(self) -> None:
+        self.manage("migrate", "--noinput")
+        self.manage(
+            "setup_instance", "--title=Neu", "--username=redaktion", "--email=neu@example.com", "--password-stdin",
+            text=PASSWORD + "\n",
+        )  # fmt: skip
+
+    def export(self, name: str = "site.zip") -> Path:
+        package = self.directory / name
+        self.manage("export_site", str(package), "--full-speed")
+        return package
+
+
+@pytest.fixture(scope="module")
+def new_site(tmp_path_factory):
+    """Make new sites from one that is set up only once for each kind of database."""
+    templates: dict[str, Path | str] = {}
+
+    def sql(statement: str) -> None:
+        import psycopg
+
+        with psycopg.connect(host=POSTGRES, dbname="postgres", autocommit=True) as connection:
+            connection.execute(statement)
+
+    def new_site(kind: str = "sqlite", address: str = ADDRESS) -> SiteOnDisk:
+        directory = tmp_path_factory.mktemp("site")
+        if kind == "sqlite":
+            if kind not in templates:
+                template = tmp_path_factory.mktemp("template")
+                SiteOnDisk(template).set_up()
+                templates[kind] = template
+            shutil.copytree(templates[kind], directory, dirs_exist_ok=True)
+            return SiteOnDisk(directory, address=address)
+        if kind not in templates:
+            sql("DROP DATABASE IF EXISTS package_template")
+            sql("CREATE DATABASE package_template")
+            SiteOnDisk(tmp_path_factory.mktemp("template"), f"postgres:///{POSTGRES}/package_template").set_up()
+            templates[kind] = "package_template"
+        name = f"package_{directory.name}".replace("-", "_").lower()
+        sql(f"DROP DATABASE IF EXISTS {name}")
+        sql(f"CREATE DATABASE {name} TEMPLATE package_template")
+        return SiteOnDisk(directory, f"postgres:///{POSTGRES}/{name}", address)
+
+    return new_site
+
+
+@pytest.fixture(scope="module")
+def old_site(new_site):
+    site = new_site()
+    site.python("from tests.full_site import fill; fill()")
+    return site
+
+
+@pytest.fixture(scope="module")
+def package(old_site) -> Path:
+    return old_site.export()
+
+
+def content(package: Path) -> dict[str, object]:
+    """Everything in a package without what docs/site-package.md excepts."""
+    with zipfile.ZipFile(package) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        found: dict[str, object] = {file["path"]: file["sha256"] for file in manifest["files"]}
+        for path in found:
+            if path.startswith("content/"):
+                found[path] = [json.loads(line) for line in archive.read(path).splitlines()]
+    for account in found["content/auth.user.jsonl"]:
+        for name in ("username", "email", "first_name", "last_name", "last_login"):
+            del account[name]
+    for settings in found["content/cast.newslettersettings.jsonl"]:
+        del settings["enabled"]
+    return found | {"missing": manifest["missing"], "last_keys": manifest["last_keys"]}
+
+
+# THE WAY FROM SITE TO SITE
+# ----------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "way",
+    [
+        ["sqlite"],
+        pytest.param(["postgres", "sqlite"], marks=pytest.mark.skipif(not POSTGRES, reason="no PostgreSQL")),
+    ],
+)
+def test_nothing_is_lost_on_the_way(way, package, new_site):
+    first = content(package)
+    assert first["last_keys"]["auth.user"] == 3  # deleted
+    assert not [path for path, rows in first.items() if path.startswith("content/") and not rows], "nothing to compare"
+    for kind in way:
+        site = new_site(kind)
+        site.manage("import_site", str(package), "--full-speed")
+        package = site.export()
+        assert content(package) == first
+    site.python("from django.contrib.auth.models import User; assert User.objects.create(username='x').pk > 3")
+
+
+def test_the_new_site_works(package, new_site):
+    site = new_site(address="https://b.example.com")
+    lines = site.manage("import_site", str(package), "--full-speed", "--progress-json").splitlines()
+    steps = [json.loads(line) for line in lines]
+    assert [step["name"] for step in steps if step["state"] == "ok"] == ["check", "files", "content", "result"]
+    assert steps[-1]["texts"] == {"en": "The site is here.", "de": "Die Seite ist da."}
+    assert [note["en"].split(":")[0] for note in steps[-1]["notes"]] == [
+        "Other accounts that need a new password",
+        "Pages or collections with a password",
+        "The newsletter is switched off. Switch it on when the old site no longer sends.",
+        "Pages with a planned date",
+    ]
+    site.python(f"from tests.test_site_package import look_at_new_site; look_at_new_site({PASSWORD!r})")
+
+
+def look_at_new_site(password: str) -> None:
+    """Runs in the new site."""
+    from cast.models import NewsletterSettings, VoxhelmSettings
+    from django.conf import settings
+    from django.test import Client, override_settings
+
+    # The tests need no collectstatic.
+    static = {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
+    override_settings(STORAGES=settings.STORAGES | static).enable()
+
+    guest = Client(HTTP_HOST="b.example.com", HTTP_X_FORWARDED_PROTO="https")
+    feed = guest.get("/show/feed/podcast/mp3/rss.xml").content.decode()
+    # The GUID of an episode is the same, everything else has the new address.
+    assert f">{ADDRESS}/?p=1</guid>" in feed
+    assert set(re.findall(r"https://a\.example\.com[^<&\"]*", feed)) == {f"{ADDRESS}/?p=1", "https://a.example.com.au"}
+    episode = guest.get("/show/folge-eins/")
+    assert episode.status_code == 200
+    assert "Grüße 🎙" in episode.content.decode()
+    assert guest.get("/media/cast_audio/folge-1.mp3").status_code == 200  # over the index of references, too
+    assert guest.get("/media/cast_audio/folge-2.mp3").status_code == 404  # only in drafts
+    assert guest.get("/show/entwurf/").status_code == 404
+    assert Page.objects.live().search("Eins").count() == 1
+    assert Post.objects.get(slug="folge-eins").visible_date.microsecond == 123456
+
+    assert Page.find_problems() == ([], [], [], [], [])
+    assert not NewsletterSettings.objects.get().enabled
+    assert not VoxhelmSettings.objects.get().api_token
+    assert len(PageViewRestriction.objects.get().password) == 32
+    User = get_user_model()
+    # The known login is the one of the old owner now, and the helper with the same name gets another.
+    owner = User.objects.get(username="redaktion")
+    assert (owner.pk, owner.email, owner.check_password(password)) == (1, "neu@example.com", True)
+    helper = User.objects.exclude(pk=owner.pk).get()
+    assert (helper.username, helper.has_usable_password()) == ("redaktion-2", False)
+    editor = Client(HTTP_HOST="b.example.com", HTTP_X_FORWARDED_PROTO="https")
+    assert editor.login(username="redaktion", password=password)
+    for page in Episode.objects.all():
+        assert editor.get(f"/cms/pages/{page.pk}/edit/").status_code == 200
+
+
+def test_a_package_has_no_secrets(package):
+    with zipfile.ZipFile(package) as archive:
+        everything = b"\n".join(archive.read(name) for name in archive.namelist())
+        assert archive.testzip() is None
+    assert [secret for secret in SECRETS if secret.encode() in everything] == []
+    assert b"pbkdf2" not in everything
+    assert package.stat().st_mode & 0o777 == 0o600
+
+
+def test_the_site_goes_on_during_an_export(new_site):
+    """Somebody writes and deletes while the export reads, and the package still has one moment of the site."""
+    site = new_site()
+    site.python("from tests.full_site import fill; fill()")
+    site.python("from tests.test_site_package import export_while_writing; export_while_writing()")
+    found = content(site.directory / "site.zip")
+    assert "media/cast_audio/folge-2.mp3" not in found  # deleted while the rows were read
+    assert [row["title"] for row in found["content/cast.audio.jsonl"]] == ["Folge 1"]
+    assert "media/cast_audio/folge-1.mp3" in found  # deleted while the files were copied
+    assert found["missing"] == []
+    new_site().manage("import_site", str(site.directory / "site.zip"), "--full-speed")
+
+
+def export_while_writing() -> None:
+    """Runs in the old site."""
+    import threading
+
+    from django.conf import settings
+    from django.db import connection
+
+    waiting = {"content": "Folge 2", "files": "Folge 1"}
+    deleted = []
+
+    def delete(title: str) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA busy_timeout = 0")
+        Episode.objects.filter(podcast_audio__title=title).update(podcast_audio=None)
+        audio = Audio.objects.get(title=title)
+        audio.delete()
+        audio.mp3.storage.delete(audio.mp3.name)  # as when somebody replaces a file
+        connection.close()
+
+    def progress(step: str, current: int, total: int) -> None:
+        if (title := waiting.pop(step, None)) is not None:
+            thread = threading.Thread(target=delete, args=[title])
+            thread.start()
+            thread.join()
+            deleted.append(title)
+
+    export_site(Path(settings.DATA_DIR, "site.zip"), progress, full_speed=True)
+    assert deleted == ["Folge 2", "Folge 1"]
+    assert not Audio.objects.exists()
+
+
+def test_a_lost_file_does_not_stop_the_move(new_site):
+    site = new_site()
+    site.python("from tests.full_site import fill; fill()")
+    (site.directory / "media/cast_audio/folge-1.mp3").unlink()
+    lines = site.manage("export_site", str(site.directory / "site.zip"), "--progress-json").splitlines()
+    assert json.loads(lines[-1])["notes"][0]["en"].startswith("Missing files: 1.")
+    package = site.directory / "site.zip"
+    assert content(package)["missing"] == ["media/cast_audio/folge-1.mp3"]
+    lines = new_site().manage("import_site", str(package), "--progress-json", "--full-speed").splitlines()
+    assert json.loads(lines[-1])["notes"][0]["de"].startswith("Fehlende Dateien: 1.")
+
+
+class Bucket(Storage):
+    """Has no paths on the disk, as S3."""
+
+    files: dict[str, bytes] = {}
+
+    def _open(self, name, mode="rb"):
+        if name not in self.files:
+            raise FileNotFoundError(name)
+        return ContentFile(self.files[name], name)
+
+    def _save(self, name, content):
+        self.files[name] = content.read()
+        return name
+
+    def delete(self, name):
+        self.files.pop(name, None)
+
+    def exists(self, name):
+        return name in self.files
+
+    def size(self, name):
+        return self._open(name).size
+
+    def url(self, name):
+        return f"https://bucket.example.com/{name}"
+
+
+def test_files_can_be_in_a_bucket(package, the_site, settings, monkeypatch, tmp_path):
+    settings.STORAGES = settings.STORAGES | {"default": {"BACKEND": f"{__name__}.Bucket"}}
+    monkeypatch.setattr(Bucket, "files", {})
+    put(package)
+    assert default_storage.exists("cast_audio/folge-1.mp3")
+    export_site(tmp_path / "again.zip", lambda *_: None, full_speed=True)
+    assert content(tmp_path / "again.zip") == content(package)
+
+    default_storage.delete("cast_audio/folge-1.mp3")
+    export_site(tmp_path / "lost.zip", lambda *_: None, full_speed=True)
+    assert content(tmp_path / "lost.zip")["missing"] == ["media/cast_audio/folge-1.mp3"]
+
+    def delete_another(step: str, *_: int) -> None:
+        if step == "files":
+            default_storage.delete("cast_audio/folge-2.mp3")
+
+    with pytest.raises(PackageError, match="changed"):
+        export_site(tmp_path / "changed.zip", delete_another, full_speed=True)
+    assert not list(tmp_path.glob("changed*"))
+
+
+def test_no_file_is_overwritten(old_site, tmp_path):
+    there = tmp_path / "there.zip"
+    there.write_text("mine")
+    lines = old_site.manage("export_site", str(there), "--progress-json", code=1).splitlines()
+    assert json.loads(lines[-1])["code"] == "target"
+    assert there.read_text() == "mine"
+    assert not (old_site.directory / "export-site").exists()
+
+
+# PACKAGES THAT ARE REFUSED
+# ----------------------------------------------------------------------------
+class Changed:
+    """A package in memory, to be changed and written again."""
+
+    def __init__(self, package: Path) -> None:
+        with zipfile.ZipFile(package) as archive:
+            self.files = {name: archive.read(name) for name in archive.namelist()}
+        self.manifest = json.loads(self.files.pop("manifest.json"))
+
+    def rows(self, label: str, change) -> None:
+        path = f"content/{label}.jsonl"
+        rows = [json.loads(line) for line in self.files[path].splitlines()]
+        change(rows)
+        self.files[path] = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+
+    def write(self, target: Path) -> Path:
+        self.manifest["files"] = [
+            {"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for path, data in self.files.items()
+        ]
+        return self.write_as_it_is(target)
+
+    def write_as_it_is(self, target: Path) -> Path:
+        with zipfile.ZipFile(target, "w") as archive:
+            for path, data in self.files.items():
+                archive.writestr(path, data)
+            archive.writestr("manifest.json", json.dumps(self.manifest))
+        return target
+
+
+@pytest.fixture
+def the_site(setup_instance, settings):
+    """The new site in the database of the tests, and what it has."""
+    settings.SITE_URL = ADDRESS
+    roots = [Path(settings.MEDIA_ROOT), Path(settings.CAST_PRIVATE_MEDIA_ROOT)]
+    for root in roots:
+        shutil.rmtree(root, ignore_errors=True)
+    setup_instance()
+
+    def state() -> object:
+        rows = {
+            model._meta.label_lower: list(model._base_manager.order_by("pk").values_list(*columns(model)))
+            for model in packed_models()
+        }
+        files = sorted(path for root in roots for path in root.rglob("*") if path.is_file())
+        return rows, files, Path(settings.DATA_DIR, "import-site").exists()
+
+    def columns(model):
+        return [field.attname for field in model._meta.local_concrete_fields if field.name != "body"]
+
+    yield state
+    for root in roots:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def put(package: Path) -> list[dict[str, str]]:
+    return import_site(package, lambda *_: None, full_speed=True)
+
+
+AUDIO = "media/cast_audio/folge-1.mp3"
+
+
+def cut_off(package, target):
+    target.write_bytes(package.read_bytes()[:-2000])
+
+
+def one_wrong_byte(package, target):
+    data = bytearray(package.read_bytes())
+    data[data.index(b"\xff\xfb\x90\x00") + 1000] ^= 1
+    target.write_bytes(data)
+
+
+def without_a_file(package, target):
+    changed = Changed(package)
+    del changed.files[AUDIO]
+    changed.write_as_it_is(target)
+
+
+def with_another_file(package, target):
+    changed = Changed(package)
+    changed.files["media/more.txt"] = b"x"
+    changed.write_as_it_is(target)
+
+
+def with_other_content(package, target):
+    changed = Changed(package)
+    changed.files[AUDIO] = changed.files[AUDIO][:-1] + b"x"
+    changed.write_as_it_is(target)
+
+
+def with_a_file_nobody_uses(package, target):
+    changed = Changed(package)
+    changed.files["media/more.txt"] = b"x"
+    changed.write(target)
+
+
+def without_a_file_that_a_row_names(package, target):
+    changed = Changed(package)
+    del changed.files[AUDIO]
+    changed.write(target)
+
+
+def without_a_model(package, target):
+    changed = Changed(package)
+    del changed.files["content/cast.audio.jsonl"]
+    changed.write(target)
+
+
+def with_an_unknown_model(package, target):
+    changed = Changed(package)
+    changed.files["content/sessions.session.jsonl"] = b""
+    changed.write(target)
+
+
+def without_a_manifest(package, target):
+    with zipfile.ZipFile(target, "w") as archive:
+        archive.writestr("content/cast.audio.jsonl", "")
+
+
+def of_a_newer_format(package, target):
+    changed = Changed(package)
+    changed.manifest["format_version"] = 2
+    changed.write(target)
+
+
+def of_a_newer_version(package, target):
+    changed = Changed(package)
+    changed.manifest["migrations"]["cast"].append("9999_more")
+    changed.write(target)
+
+
+def of_a_version_with_other_data(package, target):
+    changed = Changed(package)
+    changed.manifest["migrations"]["cast"].remove("0102_store_transparent_feed_images")
+    changed.write(target)
+
+
+def with_a_lost_file_outside(package, target):
+    changed = Changed(package)
+    changed.rows("cast.audio", lambda rows: rows[0].update(oga="../../db.sqlite3"))
+    changed.manifest["missing"].append("media/../../db.sqlite3")
+    changed.write(target)
+
+
+def changed_rows(label, change):
+    def write(package, target):
+        changed = Changed(package)
+        changed.rows(label, change)
+        changed.write(target)
+
+    return write
+
+
+def outside(path):
+    def write(package, target):
+        changed = Changed(package)
+        changed.files[path] = b"x"
+        changed.write(target)
+
+    return write
+
+
+@pytest.mark.parametrize(
+    ("write", "code"),
+    [
+        pytest.param(lambda package, target: target.write_text("no ZIP file"), "no_package", id="no-zip"),
+        pytest.param(lambda package, target: None, "no_package", id="no-file"),
+        (cut_off, "no_package"),
+        (without_a_manifest, "no_package"),
+        (one_wrong_byte, "damaged"),
+        (without_a_file, "damaged"),
+        (with_another_file, "damaged"),
+        (with_other_content, "damaged"),
+        (with_a_lost_file_outside, "damaged"),
+        pytest.param(outside("media/../../db.sqlite3"), "damaged", id="outside"),
+        pytest.param(outside("/etc/passwd"), "damaged", id="absolute"),
+        pytest.param(outside("cache/x"), "damaged", id="another-directory"),
+        pytest.param(outside("media/a\\..\\b"), "damaged", id="backslash"),
+        (with_a_file_nobody_uses, "invalid"),
+        (without_a_file_that_a_row_names, "invalid"),
+        (without_a_model, "invalid"),
+        (with_an_unknown_model, "invalid"),
+        pytest.param(changed_rows("cast.audio", lambda rows: rows.pop()), "invalid", id="dead-link"),
+        pytest.param(changed_rows("cast.audio", lambda rows: rows.append(rows[0])), "invalid", id="twice"),
+        pytest.param(changed_rows("cast.audio", lambda rows: rows[0].pop("title")), "invalid", id="no-field"),
+        pytest.param(changed_rows("cast.audio", lambda rows: rows[0].update(more=1)), "invalid", id="more-fields"),
+        pytest.param(changed_rows("cast.post", lambda rows: rows[0].update(visible_date="x")), "invalid", id="value"),
+        pytest.param(
+            changed_rows("wagtailcore.site", lambda rows: rows[0].update(is_default_site=False)), "invalid", id="site"
+        ),
+        (of_a_newer_format, "newer"),
+        (of_a_newer_version, "newer"),
+        (of_a_version_with_other_data, "older"),
+    ],
+)
+def test_a_bad_package_changes_nothing(write, code, package, the_site, tmp_path):
+    before = the_site()
+    write(package, tmp_path / "bad.zip")
+    with pytest.raises(PackageError) as error:
+        put(tmp_path / "bad.zip")
+    assert error.value.code == code, error.value
+    assert the_site() == before
+
+
+def test_an_older_package_gets_the_defaults_of_new_fields(package, the_site, tmp_path):
+    changed = Changed(package)
+    changed.manifest["migrations"]["cast"].remove("0105_post_automatic_visible_date")
+    changed.rows("cast.post", lambda rows: [row.pop("automatic_visible_date") for row in rows])
+    put(changed.write(tmp_path / "older.zip"))
+    assert set(Post.objects.values_list("automatic_visible_date", flat=True)) == {None}
+
+
+def test_a_new_field_can_have_a_default_only_for_old_rows(package, the_site, monkeypatch, tmp_path):
+    title = migrations.AddField("audio", "title", CharField(default="from before"), preserve_default=False)
+    newest = migrations.Migration("9999_audio_title", "cast")
+    link = migrations.AddField("episode", "season", ForeignKey("cast.season", null=True, on_delete=CASCADE))
+    newest.operations = [title, link]
+    changed = Changed(package)
+    changed.rows("cast.audio", lambda rows: [row.pop("title") for row in rows])
+    changed.rows("cast.episode", lambda rows: [row.pop("season") for row in rows])
+    changed.write(tmp_path / "older.zip")
+    ours = package_format.schema() | {("cast", "9999_audio_title"): newest}
+    monkeypatch.setattr(package_format, "schema", lambda: ours)
+    put(tmp_path / "older.zip")
+    assert set(Audio.objects.values_list("title", flat=True)) == {"from before"}
+    assert set(Episode.objects.values_list("season", flat=True)) == {None}
+
+
+# A SITE THAT IS NOT NEW, AND WHAT STOPS AN IMPORT
+# ----------------------------------------------------------------------------
+def refused_as(package: Path, code: str) -> None:
+    with pytest.raises(PackageError) as error:
+        put(package)
+    assert error.value.code == code, error.value
+
+
+def test_only_a_new_site_takes_a_package(package, the_site, client, settings):
+    client.defaults.update(HTTP_HOST="podcast.example.com", HTTP_X_FORWARDED_PROTO="https")
+    client.login(username="redaktion", password=PASSWORD)
+    podcast = Podcast.objects.get()
+    for address in ("/cms/", "/cms/pages/", f"/cms/pages/{podcast.pk}/edit/", "/cms/settings/", "/show/", "/"):
+        client.get(address)  # a look at the site leaves settings and sessions
+    put(package)
+    assert Episode.objects.count() == 3
+    before = the_site()
+    refused_as(package, "not_new")
+    assert the_site() == before
+
+
+def test_files_that_are_already_there_stay(package, the_site):
+    """Somebody gave the site a new database, but the old files are still there."""
+    default_storage.save("cast_audio/folge-1.mp3", ContentFile(b"the only copy"))
+    before = the_site()
+    refused_as(package, "not_new")
+    assert the_site() == before
+
+
+def test_an_edited_podcast_is_not_overwritten(package, the_site):
+    Podcast.objects.get().save_revision()
+    refused_as(package, "not_new")
+
+
+@pytest.mark.django_db
+def test_a_site_has_to_be_set_up_first(package):
+    refused_as(package, "not_set_up")
+
+
+@pytest.mark.parametrize("stop", [RuntimeError, SystemExit, KeyboardInterrupt])
+def test_a_stop_leaves_a_new_site(stop, package, the_site, monkeypatch):
+    before = the_site()
+
+    def broken(*_, **__):
+        assert Episode.objects.count() == 3
+        raise stop
+
+    monkeypatch.setattr(site_import, "call_command", broken)
+    with pytest.raises(stop):
+        put(package)
+    assert the_site() == before
+    monkeypatch.undo()
+    put(package)
+    assert Episode.objects.count() == 3
+
+
+def test_a_killed_import_is_cleaned_up_by_the_next(package, the_site, monkeypatch, tmp_path):
+    before = the_site()
+    # A kill leaves no time to clean up.
+    monkeypatch.setattr(site_import, "_replace_rows", lambda *_: (_ for _ in ()).throw(SystemExit))
+    monkeypatch.setattr(site_import, "_clean_up", lambda work: None)
+    with pytest.raises(SystemExit):
+        put(package)
+    monkeypatch.undo()
+    assert len(the_site()[1]) > 10
+    refused_as(tmp_path / "no.zip", "no_package")
+    assert the_site() == before
+
+
+def test_a_kill_after_the_end_does_not_lose_files(package, the_site, monkeypatch, tmp_path):
+    clean_up = site_import._clean_up
+    monkeypatch.setattr(site_import, "_clean_up", lambda work: None)
+    put(package)
+    rows, files, _ = the_site()
+    monkeypatch.setattr(site_import, "_clean_up", clean_up)
+    refused_as(package, "not_new")
+    assert the_site() == (rows, files, False)
+
+
+def test_files_of_a_site_with_hardly_anything_stay(new_site, the_site):
+    """The old site had not much more than a new one, and somebody deleted the podcast."""
+    site = new_site()
+    site.python(
+        "from tests.full_site import *; from wagtail.models import Page;"
+        "UserProfile.objects.create(user_id=1, avatar=picture('me.png', 'pink'));"
+        "Page.objects.get(slug='show').delete()"
+    )
+    put(site.export())
+    assert Podcast.objects.count() == 0
+    assert len(the_site()[1]) == 1
+
+
+def test_one_import_at_a_time(package, the_site):
+    with site_import.one_at_a_time("import.lock"):
+        refused_as(package, "busy")
+
+
+def test_errors_in_both_languages(the_site, tmp_path, capsys):
+    with pytest.raises(CommandError, match="no_package"):
+        call_command("import_site", str(tmp_path / "no.zip"), "--progress-json")
+    result = json.loads(capsys.readouterr().out)
+    assert (result["name"], result["state"], result["code"]) == ("result", "failed", "no_package")
+    assert result["message"] == result["texts"]["de"] == TEXTS["no_package"][1]
+    assert result["texts"]["en"] == TEXTS["no_package"][0]
+
+
+# THE DESCRIPTION
+# ----------------------------------------------------------------------------
+def test_every_model_has_a_place():
+    """A new model of an update has to go into a package or not: decide it here and in docs/site-package.md."""
+    installed = {
+        model._meta.label_lower
+        for model in apps.get_models(include_auto_created=True)
+        if not model._meta.proxy and model._meta.app_label not in {"guestcache"}
+    }
+    lists = [set(PACKED), LEFT_OUT, OF_THE_SERVER]
+    assert installed == set.union(*lists)
+    assert sum(map(len, lists)) == len(installed)
+
+
+def test_no_row_depends_on_what_is_left_out():
+    links = [
+        f"{model._meta.label_lower}.{field.name}"
+        for model in packed_models()
+        for field in model._meta.local_concrete_fields
+        if isinstance(field, ForeignKey) and field.remote_field.model._meta.label_lower in LEFT_OUT
+    ]
+    assert links == []
+
+
+def test_the_description_names_every_model():
+    text = (CODE / "docs/site-package.md").read_text()
+    models = text.split("## What is in it")[1].split("## What is not in it")[0]
+    app, named = "", set()
+    for name in re.findall(r"`([\w.]+)`", models):
+        found_app, _, model = name.partition(".")
+        app = found_app or app
+        named.add(f"{app}.{model}")
+    assert named - {"uuid.", "external_guid."} == set(PACKED)
+
+
+def test_version():
+    assert f'version = "{hosting.__version__}"' in (CODE / "pyproject.toml").read_text()

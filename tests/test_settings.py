@@ -99,3 +99,5 @@ def test_s3_addresses_are_complete():
     assert value(code, **bucket) == "https://s3.example.com/podcasts/customer-a/cast_audio/a.mp3"
     with_cdn = value(code, **bucket, S3_CUSTOM_DOMAIN="media.example.com")
     assert with_cdn == "https://media.example.com/customer-a/cast_audio/a.mp3"
+    # 0 would keep every file that somebody reads in memory.
+    assert value(code.replace('url("cast_audio/a.mp3")', "max_memory_size"), **bucket) == 10 * 1024**2

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A whole site fits into one file: `export_site` writes it while the site is running, `import_site` puts it into a new
+  site. It holds pages with drafts, versions and planned episodes, audio, images, transcripts, chapters, people,
+  comments, newsletter, theme and settings, but no passwords and keys. It works between SQLite and PostgreSQL in both
+  directions, and a damaged or incomplete file is refused before anything changes. `docs/site-package.md` describes the
+  file and the output for programs that call the commands. No migration.
 - Nothing typed last is lost any more when somebody saves an episode right after the last key, for example with
   Ctrl+S or Cmd+S. Wagtail's text editor gives the text to the form a quarter of a second later; now saving waits for
   that (`hosting/static/hosting/autosave.js`).

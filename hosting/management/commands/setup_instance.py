@@ -20,6 +20,20 @@ PODCAST_SLUG = "show"
 NOT_EXPLICIT = 2  # django-cast starts with yes
 
 
+def follow_environment() -> None:
+    """Copy SITE_URL to the two site tables, from which full links are built, and the language to the pages."""
+    address = urlsplit(settings.SITE_URL)
+    site = Site.objects.get(is_default_site=True)
+    site.hostname = address.hostname
+    site.port = address.port or (443 if address.scheme == "https" else 80)
+    site.save()
+    DjangoSite.objects.update_or_create(
+        pk=settings.SITE_ID, defaults={"domain": address.netloc, "name": address.netloc[:50]}
+    )
+    # The instance has one language; pages belong to the locale, not to its code.
+    Locale.objects.update(language_code=get_supported_content_language_variant(settings.LANGUAGE_CODE))
+
+
 class Command(BaseCommand):
     help = (
         "Set up an empty instance: site address, podcast page, theme and editor account. "
@@ -50,9 +64,7 @@ class Command(BaseCommand):
             with transaction.atomic():
                 editor = self.ensure_editor(options["username"], options["email"], password)
                 podcast = self.ensure_podcast(options["title"], options["theme"], editor)
-                self.ensure_address()
-                # The instance has one language; pages belong to the locale, not to its code.
-                Locale.objects.update(language_code=get_supported_content_language_variant(settings.LANGUAGE_CODE))
+                follow_environment()
         except ValidationError as error:
             raise CommandError(" ".join(error.messages)) from error
 
@@ -125,14 +137,3 @@ class Command(BaseCommand):
             welcome_page.delete()
         self.stdout.write(f"Podcast created: {title} (theme {theme}, language {settings.LANGUAGE_CODE})")
         return podcast
-
-    def ensure_address(self) -> None:
-        """Copy SITE_URL to the two site tables, from which full links are built."""
-        address = urlsplit(settings.SITE_URL)
-        site = Site.objects.get(is_default_site=True)
-        site.hostname = address.hostname
-        site.port = address.port or (443 if address.scheme == "https" else 80)
-        site.save()
-        DjangoSite.objects.update_or_create(
-            pk=settings.SITE_ID, defaults={"domain": address.netloc, "name": address.netloc[:50]}
-        )

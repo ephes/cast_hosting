@@ -3,7 +3,7 @@
 - One Django project for one podcast per instance. Everything that differs between
   instances is an environment variable, documented in `docs/deployment.md`.
 - `config/` holds settings and URLs, `hosting/` the little code of its own: the
-  `setup_instance` and `import_feed` commands, the login from the management site, feed
+  `setup_instance`, `import_feed`, `export_site` and `import_site` commands, the login from the management site, feed
   addresses for local media, media delivery and who may have which file (`media_access.py`),
   what makes the CMS simpler for customers (`episodes.py`, `themes.py`, `wagtail_hooks.py`),
   and the corrections of Wagtail for threads (`threads.py`) and for its autosave
@@ -22,6 +22,9 @@
 - Audio, documents and static files leave through `sharedparent/files.py`, which builds on the inside of
   gunicorn's threaded worker: `tests/test_downloads.py` has to pass after every update of gunicorn. Answer
   with an open file (`FileResponse`), never with a generator that reads it, which would keep a thread.
+- `docs/site-package.md` is the format of the package with a whole site, which other programs read too
+  (`package_format.py`, `site_export.py`, `site_import.py`). After an update of django-cast or Wagtail
+  `tests/test_site_package.py` finds new models: decide whether they go into the package. Changes need `just test-postgres`.
 - This repository is public: no customer names, host details or secrets in code, tests,
   docs or commit messages. Test media is generated, never copied from other podcasts.
 - `just check` (Ruff and tests) has to pass before a push. Tests of the CMS upload need

@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 from uuid import uuid4
 
 from cast import appsettings
@@ -272,8 +272,9 @@ def _downloaded_audio(url: str) -> Iterator[Path]:
 class SteadyWriter:
     """Writes in small blocks that are on the disk before the next one, and no faster than others can bear."""
 
-    def __init__(self, file: BinaryIO) -> None:
+    def __init__(self, file: BinaryIO, bytes_per_second: float | None = None) -> None:
         self.file = file
+        self.bytes_per_second = bytes_per_second or WRITE_BYTES_PER_SECOND
         self.waiting = 0  # bytes that may not be on the disk yet
         self.since = time.monotonic()
 
@@ -287,8 +288,11 @@ class SteadyWriter:
     def settle(self) -> None:
         self.file.flush()
         os.fsync(self.file.fileno())
-        time.sleep(max(0.0, self.since + self.waiting / WRITE_BYTES_PER_SECOND - time.monotonic()))
+        time.sleep(max(0.0, self.since + self.waiting / self.bytes_per_second - time.monotonic()))
         self.waiting, self.since = 0, time.monotonic()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.file, name)  # what a ZIP file needs besides
 
 
 class DownloadedFile(File):
