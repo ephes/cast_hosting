@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- django-cast of 2026-12-30, afternoon: 30 photos with 12 megapixels in **Post photos** no longer bring a site to the end of its memory. A
+  process scales one photo at a time. With a limit of 768 MB this needs `MALLOC_MMAP_THRESHOLD_=131072` in the environment of the process as
+  well, see "Memory for photos" in `docs/deployment.md`. In Safari on a computer a click on "Publish" is no longer lost while photos are uploading. No
+  `migrate`, but `collectstatic`.
 - The login from the management site works only for the site that the link was made for. When the name of a removed podcast went to
   somebody else and a backup brought the older one back, the links of the new owner opened it. `PDCST_SITE_ID` says which site this is, and
   the link has to name it (`site_id`); without the variable everything stays as it was. See "Login without a password" in `docs/deployment.md`.

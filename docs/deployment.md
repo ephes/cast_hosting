@@ -287,6 +287,14 @@ more.
 
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
 
+### Memory for photos
+
+The process that answers the visitors also scales the uploaded photos, one at a time. If it has a memory limit, set
+`MALLOC_MMAP_THRESHOLD_=131072` in its environment (in the unit, not in the `.env` file, which Django reads too late), for the shared parent as
+well: without it Linux gets the memory of a photo back late or not at all. Measured with a limit of 768 MB and two people who
+posted 30 photos with 12 megapixels each at the same time: with the variable no more than 470 MB, and visitors of this site
+waited up to eight seconds for a page while the photos were scaled. Without it a site with a process of its own was killed.
+
 ## Files of drafts
 
 With `MEDIA_STORAGE=local` audio, video, transcripts and images are as public as the pages that show
