@@ -91,6 +91,15 @@ def test_other_tokens_are_refused(follow, text):
     assert follow(text) == (403, "")
 
 
+def test_a_link_for_another_site_at_the_same_address_is_refused(follow, settings):
+    """The name went to somebody else, and a backup brought the site before back; or the other way round."""
+    assert follow(token(site_id="new-owner")) == (302, "redaktion")  # nobody has told this site which one it is
+    settings.PDCST_SITE_ID = "first-owner"
+    for number, changes in enumerate([{"site_id": "new-owner"}, {"site_id": ""}, {"site_id": None}, {}]):
+        assert follow(token(jti=f"no-{number}", **changes)) == (403, "")
+    assert follow(token(jti="yes", site_id="first-owner")) == (302, "redaktion")
+
+
 def test_no_login_without_an_active_editor(follow):
     get_user_model().objects.update(is_active=False)
     assert follow(token()) == (403, "")

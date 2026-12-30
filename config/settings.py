@@ -63,6 +63,10 @@ except ValueError:
 if len(PDCST_LOGIN_PUBLIC_KEY) not in {0, 32}:
     raise ImproperlyConfigured("PDCST_LOGIN_PUBLIC_KEY must be 32 bytes in base64.")
 
+# Which site this is, as that one knows it. Names can go to somebody else, and a restore can bring an older site back.
+# With an id only links for this very site work.
+PDCST_SITE_ID = env("PDCST_SITE_ID", default="")
+
 # Address of the customer's account on that site. The start page of the CMS leads back to it.
 ACCOUNT_URL = env("ACCOUNT_URL", default="")
 

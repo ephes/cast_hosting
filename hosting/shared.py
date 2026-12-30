@@ -13,6 +13,7 @@ from hosting.threads import fill_registers
 MAY_DIFFER = {
     "SECRET_KEY",
     "PDCST_LOGIN_PUBLIC_KEY",
+    "PDCST_SITE_ID",
     "ACCOUNT_URL",
     "LANGUAGE_CODE",
     "TIME_ZONE",

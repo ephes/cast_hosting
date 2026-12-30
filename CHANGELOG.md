@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The login from the management site works only for the site that the link was made for. When the name of a removed podcast went to
+  somebody else and a backup brought the older one back, the links of the new owner opened it. `PDCST_SITE_ID` says which site this is, and
+  the link has to name it (`site_id`); without the variable everything stays as it was. See "Login without a password" in `docs/deployment.md`.
 - A site can be private, for a family blog. Under "Settings → Private site" the customer closes it: nobody gets anything any more, no
   page, picture, feed or title, except for the editors and the people they let in. These need no account and no password. They open
   a link from the family group, enter their name and knock; one yes, and their device is known for a year from its last visit. People and devices can

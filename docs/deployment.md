@@ -32,6 +32,7 @@ its virtual environment and static files.
 | `EMAIL_URL` | no mail | Such as `smtp+tls://user:password@mail.example.com:587`. Without it, the login page offers no new password by mail, and newsletters send nothing. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | `noreply@<host>` | Sender of the mails. |
 | `PDCST_LOGIN_PUBLIC_KEY` | empty | Public key of the management site that may sign the editor in, see [Login without a password](#login-without-a-password). |
+| `PDCST_SITE_ID` | empty | Which site this is for that management site. With it, only links that name it sign anybody in. |
 | `ACCOUNT_URL` | empty | Page of the management site where the customer manages this podcast, such as `https://example.com/podcasts/12/`. The start page of the CMS links to it. |
 | `DJANGO_ALLOWED_HOSTS` | empty | More host names, separated by commas, for example `localhost`. |
 | `DJANGO_CACHE_LOCATION` | `<DATA_DIR>/cache` | Directory of the file cache. |
@@ -205,12 +206,17 @@ payload is JSON, the signature is Ed25519 over the ASCII text of the encoded pay
 | `aud` | has to equal `SITE_URL` |
 | `exp` | end in Unix seconds, at most one minute ahead (plus 30 seconds for different clocks) |
 | `jti` | random text; each one works once |
+| `site_id` | has to equal `PDCST_SITE_ID`; without that variable it is not looked at |
 
 Other fields, such as `iat` and `email`, are ignored.
 
 The link signs in the oldest active superuser, the account that `setup_instance` created, and
 leads to the CMS. `PDCST_LOGIN_PUBLIC_KEY` holds the 32 raw bytes of the public key in
 standard base64. Without it the address does not exist.
+
+`PDCST_SITE_ID` is any text that no other site ever has, such as a random UUID that the management site gives a podcast once. It keeps
+two sites apart that have the same address one after the other: when the name of a removed site belongs to somebody else and a
+backup brings the older site back, the links of the new owner do not open it. A copy of a site under another address gets an id of its own.
 
 ## Access for programs
 
