@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Uploads wait in `DATA_DIR/tmp/unfinished` until they are complete, no longer in the temporary directory of the system. Where `/tmp` is in memory, a video of 595 MB
+  brought a site to its memory limit and ended it. Each process has a directory of its own there, and the next start removes what a killed one has left. A finished file is
+  moved to the media instead of copied. `run_conversions` does the same. Backups leave `DATA_DIR/tmp` out already. `sharedparent` calls the new optional function `begin` of a project
+  in each site. No new setting, no `migrate`. See "Large uploads" in `docs/deployment.md`.
 - With access to a Mediahelm (`CAST_MEDIAHELM_API_BASE`, `CAST_MEDIAHELM_API_KEY`) another machine makes the sizes of the photos and converts the videos,
   no longer the process that answers the visitors. The new command `run_conversions` sends and fetches the files; call it as soon as a site has something to do.
   Without the two variables everything stays as it was. The originals of all photos and videos leave the server for it, also those of drafts and private sites. After a restore

@@ -12,7 +12,7 @@ TEMPLATE = {"SITE_URL": "https://template.example", "DJANGO_SECRET_KEY": "key-of
 SITE = {"SITE_URL": "https://site.example", "DJANGO_SECRET_KEY": "key-of-the-site"}
 
 PROCESS = """
-import gc, io, json, sys
+import gc, io, json, sys, tempfile
 from urllib.parse import urlsplit
 from wsgiref.handlers import BaseHandler
 from sharedparent import django_site
@@ -63,6 +63,7 @@ print(json.dumps({
     "holders": sorted(holders),
     # One of the registers in hosting.threads, which no page of the warm-up needs.
     "registers": groups._permission_panel_classes is not None,
+    "temporary": tempfile.gettempdir().startswith(f"{settings.DATA_DIR}/tmp/unfinished/"),
 }))
 """
 
@@ -113,6 +114,7 @@ def test_site_has_its_own_values_and_nothing_of_the_template(run):
     assert "Anmelden" in found["login"]
     assert found["sender"] == "noreply@site.example"
     assert found["registers"]
+    assert found["temporary"]
     assert found["holders"] == []
 
 

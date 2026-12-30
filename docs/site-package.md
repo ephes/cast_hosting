@@ -196,7 +196,7 @@ As the user of the site and with its variables, like every command in [deploymen
   database itself refuses, such as two pages with the same path (`invalid`), and on a disk that takes `A.jpg` and `a.jpg` for the same
   file, as on most Macs, a package with both (`damaged`). The import changes nothing then either. The
   import does the same checks by itself, those of version, theme and space before it writes the first byte.
-- **Unfinished files** are only in `DATA_DIR/tmp`. Leave this directory out of backups: a file that grows while it is
+- **Unfinished files** of both commands are only in `DATA_DIR/tmp`. Leave this directory out of backups: a file that grows while it is
   copied can spoil one. Put the package there too (create the directory with mode `0700` if it is missing; not into the two directories above, which the commands empty) or outside of
   `DATA_DIR`, and delete it when it is no longer needed; the commands never do. After an error or a stop they remove their
   files, and after a kill the next start of the same command does, except for a `.part` on another disk.

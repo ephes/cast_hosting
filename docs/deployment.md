@@ -226,7 +226,7 @@ be set up on the server. Other accounts than superusers see the page with the pe
 their own. [programs.md](programs.md) describes what programs may do and how.
 
 The reverse proxy has to let `Authorization` through and must not write it into its log. An upload can have 512 MiB
-(`CAST_AUDIO_UPLOAD_MAX_BYTES`) and is written to the temporary directory first, then to the media: both need the space.
+(`CAST_AUDIO_UPLOAD_MAX_BYTES`), see [Large uploads](#large-uploads).
 Measured on a Mac with one worker, four threads, SQLite and an MP3 of 216 MB:
 
 | Upload | Time | Memory of the worker | Pages and writing meanwhile |
@@ -287,6 +287,15 @@ plant cookies for each other. After the change from the earlier names everybody 
 more.
 
 To keep a site out of search engines, let the proxy add `X-Robots-Tag: noindex`.
+
+### Large uploads
+
+An audio file may have 512 MiB (`CAST_AUDIO_UPLOAD_MAX_BYTES`) and a video 2 GiB (`CAST_VIDEO_UPLOAD_MAX_BYTES` of django-cast), in the CMS and for programs. The whole file has to arrive before
+the site can say that it is too large. The reverse proxy has to give a slow upload the time.
+
+Until an upload is complete it is in `DATA_DIR/tmp/unfinished`, not in `/tmp`, which is often in memory and then counts for the memory limit of the site. From there it is moved to the media, so it needs its space
+only once. With S3 it is sent from there. Each process has a directory of its own, for its user only. An upload that breaks off is removed at once, and what a killed process has left goes when the next one of the
+site starts. With a disk too full for a directory the site starts anyway and uses `/tmp`.
 
 ### Memory for photos
 
@@ -485,7 +494,7 @@ With PostgreSQL write `extract(epoch FROM min(CASE … END))` instead of `min(un
 - **The service is not there, or full.** Uploading, saving and publishing go on. The orders stay in `cast_conversionjob` with the state `waiting` or `running`
   and are tried again every two minutes. So watch the age of the oldest (`created_at`).
 - **A stop loses nothing.** On SIGTERM the command ends its present step, which can take some seconds. After a kill the orders go on ten minutes later.
-- **Memory.** The files go through the disk (`DATA_DIR/tmp`), so 512 MB are enough; the command still scales the few photos itself that the service does not
+- **Memory.** The files go through the disk (`DATA_DIR/tmp/unfinished`), so 512 MB are enough; the command still scales the few photos itself that the service does not
   take, such as a PNG that has to stay one.
 - **Who may see the results** follows from the pages, as for the originals, see [Files of drafts](#files-of-drafts). On a private site nobody else gets them.
 - **Older photos** get their missing sizes when somebody opens a page with them. Older videos stay as they are until somebody presses "Convert again" on the page
@@ -527,7 +536,7 @@ a site with a PostgreSQL database needs a process of its own.
   [`switch_off_restored_accounts`](#accounts-after-a-restore), execute `DELETE FROM cast_conversionjob`, and start the service again. The orders in that table are
   those of the site at the time of the copy; the photos are ordered again when somebody opens their page (a minute after the last order at the earliest). A video that was waiting then is not: visitors
   get it as it was uploaded, and its page in the CMS says "waiting" until somebody cancels the conversion there and starts it again. An old WAL file next to the copy damages it.
-- **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
+- **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of uploads, exports and
   imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database
   (`pg_dump`) and the files under `S3_PREFIX` need a backup of their own.

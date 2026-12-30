@@ -456,7 +456,7 @@ class Additions:
 def work_directory(name: str) -> Path:
     """For unfinished files, on the same disk as the media. Backups of the site leave ``tmp`` out."""
     place = Path(settings.DATA_DIR, "tmp")
-    place.mkdir(mode=0o700, exist_ok=True)
+    place.mkdir(mode=0o700, parents=True, exist_ok=True)
     return place / name
 
 

@@ -78,7 +78,7 @@ def read_settings() -> dict[str, Any]:
 def become(env: dict[str, str], project: str, template: dict[str, Any]) -> None:
     """Put the values of a site into the settings, as far as they differ from those of the template.
 
-    Also turns the garbage collector on again, and lets the values of the template go.
+    Also turns the garbage collector on again, lets the values of the template go and calls ``begin`` of the project.
     """
     gc.enable()
     os.environ.clear()
@@ -89,7 +89,8 @@ def become(env: dict[str, str], project: str, template: dict[str, Any]) -> None:
             site[name] = getattr(global_settings, name, None)  # what Django does without the setting
     names = [name for name in site if name.isupper()]
     changed = [name for name in names if name not in template or site[name] != template[name]]
-    if refused := set(changed) - importlib.import_module(project).MAY_DIFFER:
+    module = importlib.import_module(project)
+    if refused := set(changed) - module.MAY_DIFFER:
         raise SystemExit(f"these settings must be the same for all sites of a parent: {', '.join(sorted(refused))}")
     for name in changed:
         setattr(settings, name, site[name])
@@ -98,3 +99,5 @@ def become(env: dict[str, str], project: str, template: dict[str, Any]) -> None:
     with warnings.catch_warnings(action="ignore"):
         for name in changed:
             setting_changed.send(sender=None, setting=name, value=site[name], enter=True)
+    if hasattr(module, "begin"):
+        module.begin()

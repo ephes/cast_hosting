@@ -53,6 +53,9 @@ finished settings, with Django's signal `setting_changed`, so that caches of set
 difference stops the site**: apps, middleware and addresses were built when the parent started. Such a site needs a
 process of its own.
 
+A third function, `begin()`, is optional. Each site calls it when its settings are complete and before it answers anybody, for
+example to make a directory of its own.
+
 The warm-up decides how much memory is shared. It should open every kind of page, the admin included. A project that
 starts threads or keeps files open while it loads is refused.
 

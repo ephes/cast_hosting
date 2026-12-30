@@ -1,4 +1,3 @@
-import tempfile
 import time
 from typing import Any
 
@@ -13,7 +12,8 @@ from django_tasks.base import TaskResultStatus
 from django_tasks_db.management.commands.db_worker import Worker
 from django_tasks_db.models import DBTaskResult, get_date_max
 
-from hosting.package_format import PackageError, one_at_a_time, work_directory
+from hosting.package_format import PackageError, one_at_a_time
+from hosting.unfinished import keep_on_the_disk
 
 # Seconds that a run waits for the next look of django-cast. The looks at a photo come after 1, 1.5, 2.3 ... seconds,
 # so one run brings it to its end. When they become rarer, a video takes long or nobody is there to convert.
@@ -28,9 +28,8 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         if not is_configured():
             return  # and leave the orders for the day when it is again
+        keep_on_the_disk()  # a converted video can be large
         try:
-            # A converted video can be large, and /tmp is often in memory.
-            tempfile.tempdir = str(work_directory(""))
             with one_at_a_time("tmp/conversions.lock"):
                 run()
         except PackageError:

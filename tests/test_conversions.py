@@ -3,6 +3,7 @@
 import io
 import re
 import sqlite3
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def mediahelm(settings, tmp_path, monkeypatch):
     settings.CAST_RENDITION_TASK_BACKEND = "cast_conversions"
     settings.DATA_DIR = tmp_path
     settings.MEDIA_ROOT = str(tmp_path / "media")
-    monkeypatch.setattr(run_conversions.tempfile, "tempdir", None)
+    monkeypatch.setattr(tempfile, "tempdir", None)
     monkeypatch.setattr(run_conversions.time, "sleep", lambda seconds: let_time_pass(seconds=seconds + 0.01))
     monkeypatch.setattr(Worker, "configure_signals", lambda worker: None)
     yield fake

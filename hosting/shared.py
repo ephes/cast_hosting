@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from hosting.threads import fill_registers
+from hosting.unfinished import keep_on_the_disk
 
 # What an instance chooses for itself, see docs/deployment.md. A site that differs in anything else, for example
 # in the kind of its database or media storage, needs a process of its own.
@@ -31,6 +32,10 @@ MAY_DIFFER = {
     *("EMAIL_BACKEND", "EMAIL_FILE_PATH", "EMAIL_HOST", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD", "EMAIL_PORT"),
     *("EMAIL_USE_TLS", "EMAIL_USE_SSL", "WAGTAIL_PASSWORD_RESET_ENABLED"),
 }
+
+
+def begin() -> None:
+    keep_on_the_disk()
 
 
 def warm_up(client: Client) -> None:
