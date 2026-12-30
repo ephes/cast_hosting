@@ -22,9 +22,13 @@
   link for the family, because the copy brings back what was removed since. Call it after `migrate` and before the site answers again;
   sites that were never private stay as they are. See "A private site after a restore" in `docs/deployment.md`.
 - **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
-  take several photos at once. django-cast of 2026-12-30: needs `migrate` (`cast.0111` to `cast.0114`) and `collectstatic`. Before
-  going back to an earlier version run `migrate cast 0110` with this one: the earlier one cannot read the table of converted videos
-  otherwise. Nothing of what the page remembers about uploads is in the package of `export_site`.
+  take several photos at once. django-cast of 2026-12-30: needs `migrate` (`cast.0111` to `cast.0114`) and `collectstatic`. **To go
+  back to the version before**, only change the code and leave the database as it is: it runs with the newer tables. Do not undo the migrations, because
+  until the code is changed too, pages and feeds would answer 500. Once the version before is running, execute `DELETE FROM cast_uploadreceipt;`. The table only keeps
+  a photo or post from being stored twice, but with its rows that version cannot delete the photos, posts and accounts they belong to. A copy made with this
+  version brings the rows back when it is restored. To go back further, change the code first too, then run the `migrate cast …` of the older
+  entries with the code of this version, not with the one in between: that one does not know `cast.0111` to `cast.0114`, leaves them recorded, and the way
+  forward breaks. Nothing of what the page remembers about uploads is in the package of `export_site`.
 - Converted videos follow the pages with the video, like the uploaded files; without this those of drafts and of pages behind a
   login would be public. The sites still convert none. A picture whose upload in the CMS is not finished has no address any more. A
   test finds new kinds of files after an update of django-cast or Wagtail.
@@ -47,7 +51,8 @@
   now end with 401 instead of 403. Nothing of it is in the package of `export_site`.
 - django-cast of 2026-12-29, evening. Needs `migrate` (`cast.0110`, a table for converted videos that stays empty here) and
   `collectstatic`. Photos of iPhones (HEIC) and HDR photos can be uploaded, covers in lists are small, and the audio player
-  fits on narrow phones. Before going back to an earlier version run `migrate cast 0109`.
+  fits on narrow phones. To go back to an earlier version, change the code and then run `migrate cast 0109`
+  with the code of the newest version that the database has seen (see **Post photos** above).
 - A podcast can get another name without losing its subscribers. The earlier addresses of all its feeds and of the
   transcripts lead to the new ones for good, also after several changes, as those of its pages did already; they ended with 404.
   The new command `feed_addresses` prints the feeds that are really public as JSON. No migration; it also
