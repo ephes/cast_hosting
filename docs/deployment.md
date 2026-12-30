@@ -388,7 +388,8 @@ signed in only as the owner; with another `DJANGO_SECRET_KEY` nobody does, and n
 
 **The owner lets the others in again** in the CMS under **Settings → Users**: open the account, tick "Active", save. An account that was
 removed since the copy was made is better deleted there. The passwords are those of the time of the copy, the owner's too: whoever has changed theirs since, for example
-because somebody else knew it, changes it again. "Forgotten password?" on the login page works for accounts that are switched on, if the site can send mail (`EMAIL_URL`).
+because somebody else knew it, changes it again. If the key stays the same, the same holds for accesses
+for programs: one that the owner has revoked since works again until it is revoked again under **Settings → Access for programs**. "Forgotten password?" on the login page works for accounts that are switched on, if the site can send mail (`EMAIL_URL`).
 
 ## Transcripts
 
