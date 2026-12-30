@@ -15,6 +15,9 @@
   `export_site`; its guests, their devices and links are not in it. `import_site`, also with `--check`,
   refuses a site that already has some (`not_new`), because it would remove them. Older versions refuse packages of this one. Not with
   `MEDIA_STORAGE=s3`. **An earlier version shows a private site to everybody**: take it offline before going back. See "A private site" in `docs/deployment.md`.
+- After a restore the new command `switch_off_restored_accounts` switches off every account of the CMS but that of the owner, because the copy
+  brings back editors who were removed since, with their passwords. The owner switches the others on again under "Settings → Users". Call it after
+  `migrate` and before the site answers again. See "Accounts after a restore" in `docs/deployment.md`.
 - After a restore the new command `close_restored_site` closes a site that was private, removes all devices and personal links and makes a new
   link for the family, because the copy brings back what was removed since. Call it after `migrate` and before the site answers again;
   sites that were never private stay as they are. See "A private site after a restore" in `docs/deployment.md`.

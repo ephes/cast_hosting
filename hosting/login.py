@@ -16,6 +16,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from django.conf import settings
 from django.contrib.auth import get_user_model, login
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -28,13 +29,17 @@ MAX_SECONDS = 60
 CLOCK_DIFFERENCE = 30  # between the two servers
 
 
+def owner() -> AbstractBaseUser | None:
+    """The account of the customer: the oldest active superuser, which is the one that setup_instance created."""
+    return get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("pk").first()
+
+
 @never_cache
 @require_GET
 def pdcst_login(request: HttpRequest) -> HttpResponse:
     if not settings.PDCST_LOGIN_PUBLIC_KEY:
         raise Http404
-    # The oldest superuser is the account that setup_instance created.
-    editor = get_user_model().objects.filter(is_superuser=True, is_active=True).order_by("pk").first()
+    editor = owner()
     if editor is None or not _redeem(request.GET.get("token", "")):
         response = HttpResponseForbidden(
             gettext("This link has expired or was already used. Please open the editor again.")

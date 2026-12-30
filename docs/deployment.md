@@ -371,7 +371,24 @@ before, and the switch, which may still say that the site is public. So call thi
 
 It says in two lines what it did, without the new link, and can run as often as you like. Each time everybody has to knock again, so it does not belong into
 an update. If it fails, the exit code is not 0: then do not start the site. The same holds for a copy under another address, whose personal links would work too.
-The logins of editors and the [access for programs](#access-for-programs) are not its business.
+The [accounts of the CMS](#accounts-after-a-restore) and the [access for programs](#access-for-programs) are not its business.
+
+## Accounts after a restore
+
+A copy also brings back accounts of the CMS that were removed or switched off since it was made, with their old passwords. Nobody can tell them
+from the others. So call this too, after `migrate` and **before the site answers again**, on every site, public or private:
+
+```shell
+.venv/bin/python manage.py switch_off_restored_accounts
+```
+
+It switches off every account but that of the owner, the oldest active superuser, whom the [login without a password](#login-without-a-password)
+signs in. It says how many, and can run again. If it fails, the exit code is not 0: then do not start the site. Whoever was signed in stays
+signed in only as the owner; with another `DJANGO_SECRET_KEY` nobody does, and no access for programs works any more.
+
+**The owner lets the others in again** in the CMS under **Settings → Users**: open the account, tick "Active", save. An account that was
+removed since the copy was made is better deleted there. The passwords are those of the time of the copy, the owner's too: whoever has changed theirs since, for example
+because somebody else knew it, changes it again. "Forgotten password?" on the login page works for accounts that are switched on, if the site can send mail (`EMAIL_URL`).
 
 ## Transcripts
 
@@ -447,8 +464,8 @@ a site with a PostgreSQL database needs a process of its own.
 - **New address or language:** change the variable, run `setup_instance` again with the same
   arguments, restart.
 - **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
-  `db.sqlite3-shm`, put the copy in place, run `migrate` and [`close_restored_site`](#a-private-site-after-a-restore), and
-  start the service again. An old WAL file next to the copy damages it.
+  `db.sqlite3-shm`, put the copy in place, run `migrate`, [`close_restored_site`](#a-private-site-after-a-restore) and
+  [`switch_off_restored_accounts`](#accounts-after-a-restore), and start the service again. An old WAL file next to the copy damages it.
 - **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
   imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database
