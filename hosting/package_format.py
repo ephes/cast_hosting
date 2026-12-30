@@ -63,11 +63,11 @@ LEFT_OUT = {
     "wagtailcore.uploadedfile",
     # transcripts that are being generated, and how many there were today
     "cast.transcriptgeneration",
-    # converted videos: the uploaded files are in the package, and the sites convert none
+    # converted videos: the uploaded files are in the package
     "cast.videorendition",
     # what the page for posting photos has already got, for a week
     "cast.uploadreceipt",
-    # open orders at a service that converts images and videos, which the sites do not use
+    # open orders at the service that converts photos and videos: it knows them only from this site
     "cast.conversionjob",
     "django_tasks_database.dbtaskresult",
     "hosting.transcriptjob",

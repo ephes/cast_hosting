@@ -45,6 +45,7 @@ its virtual environment and static files.
 | `CAST_VOXHELM_POLL_TIMEOUT` | `21600` | Seconds until a job is given up, with its time in Voxhelm's queue. |
 | `TRANSCRIPTS_PER_DAY`, `TRANSCRIPT_HOURS_PER_DAY` | `5`, `8` | Transcripts and hours of audio that a site gets in a day (of `DJANGO_TIME_ZONE`). |
 | `TRANSCRIPT_MAX_HOURS` | `4` | Length of the longest recording. |
+| `CAST_MEDIAHELM_API_BASE`, `CAST_MEDIAHELM_API_KEY` | empty | Address and key of a Mediahelm. With both it converts the [photos and videos](#photos-and-videos), not the site; one alone is an error. |
 | `GUESTCACHE` | `true` | Visitors without a login get finished pages from memory, at most 16 MB in each process. With PostgreSQL each process holds one more connection, which must not go through a pooler in transaction mode. `false` switches it off after a restart. |
 | `DJANGO_DEBUG` | `false` | Only for development. |
 | `DJANGO_READ_DOT_ENV_FILE` | `true` | Read `.env` next to `manage.py`; variables of the process win. Set it to `false` when instances share the code. |
@@ -438,7 +439,8 @@ takes a millisecond with SQLite:
 ```sql
 SELECT EXISTS (
     SELECT 1 FROM django_tasks_database_dbtaskresult
-    WHERE status = 'RUNNING' OR run_after <= datetime('now') OR run_after >= '9998-01-01'
+    WHERE backend_name = 'cast_transcripts'
+        AND (status = 'RUNNING' OR run_after <= datetime('now') OR run_after >= '9998-01-01')
 )
 ```
 
@@ -446,6 +448,54 @@ With PostgreSQL write `now()` instead of `datetime('now')`.
 
 If nobody calls the command, orders stay "queued" and count as interrupted 15 minutes after `CAST_VOXHELM_POLL_TIMEOUT`. So watch that the
 timer runs.
+
+## Photos and videos
+
+Without `CAST_MEDIAHELM_API_BASE` and `CAST_MEDIAHELM_API_KEY` the process that answers the visitors scales the photos, and videos stay as they were
+uploaded. With both, another service on another machine does the work: it makes the sizes of every photo (JPEG, PNG, WebP, HEIC, AVIF) and a smaller video that
+every browser plays. No migration is needed, and the variables can be [taken away again](#without-the-service-again) at any time.
+
+**What leaves the server.** The whole original of every photo and video, also of drafts and of a [private site](#a-private-site), with everything that a camera
+writes into it. The place is removed from photos when they are uploaded, but not from videos. Not its name or title, and nothing about pages, editors or visitors. The service deletes the original once it is converted,
+and the results when the site has fetched them, at the latest after a day. Whoever runs the site for others has to tell them where that service is and who runs it.
+The access belongs to the host: key and address are only in the environment, no page shows them.
+
+Uploading and publishing only write a line into the database. The work is done by a command that ends by itself:
+
+```shell
+.venv/bin/python manage.py run_conversions
+```
+
+It sends the originals, waits a few seconds for the results of photos, stores them and ends when nothing is due within ten seconds, at the latest after five
+minutes and the piece it is at. What takes longer goes on in the next run. Call it as the user of the site and with its variables, in the same way for a site with a process of
+its own and for one of a shared parent. `db_worker --batch` would end after the first look, before the service has converted anything.
+
+Loading the site takes about two seconds of computing time and 150 MB, so ask first when there is something to do. The answer is a time in Unix seconds, or
+nothing. With SQLite (3.38 or later):
+
+```sql
+SELECT min(unixepoch(CASE WHEN run_after < '9998-01-01' THEN run_after ELSE enqueued_at END))
+FROM django_tasks_database_dbtaskresult
+WHERE backend_name = 'cast_conversions' AND status = 'READY'
+```
+
+With PostgreSQL write `extract(epoch FROM min(CASE … END))` instead of `min(unixepoch(CASE … END))`.
+
+- **Until the results are there** visitors see the photo or video as it was uploaded; in the place of a HEIC, which not every browser can show, a small preview.
+- **The service is not there, or full.** Uploading, saving and publishing go on. The orders stay in `cast_conversionjob` with the state `waiting` or `running`
+  and are tried again every two minutes. So watch the age of the oldest (`created_at`).
+- **A stop loses nothing.** On SIGTERM the command ends its present step, which can take some seconds. After a kill the orders go on ten minutes later.
+- **Memory.** The files go through the disk (`DATA_DIR/tmp`), so 512 MB are enough; the command still scales the few photos itself that the service does not
+  take, such as a PNG that has to stay one.
+- **Who may see the results** follows from the pages, as for the originals, see [Files of drafts](#files-of-drafts). On a private site nobody else gets them.
+- **Older photos** get their missing sizes when somebody opens a page with them. Older videos stay as they are until somebody presses "Convert again" on the page
+  of the video. `manage.py convert_videos` orders all of them at once.
+
+### Without the service again
+
+Take the variables away and restart. New photos get their sizes from the site itself again, and what was converted stays. A photo that was still waiting does not get them by itself:
+visitors go on seeing the original. `manage.py sync_renditions` makes the missing sizes of all posts, one photo after the other. The open orders do no harm and go on when the
+variables come back.
 
 ## Many sites on one machine
 
@@ -472,9 +522,11 @@ a site with a PostgreSQL database needs a process of its own.
 - **New release:** `collectstatic` once, then `migrate` and a restart for each instance.
 - **New address or language:** change the variable, run `setup_instance` again with the same
   arguments, restart.
-- **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
+- **Restore:** stop the service and any running `import_feed` or `run_conversions`, delete `db.sqlite3-wal` and
   `db.sqlite3-shm`, put the copy in place, run `migrate`, [`close_restored_site`](#a-private-site-after-a-restore) and
-  [`switch_off_restored_accounts`](#accounts-after-a-restore), and start the service again. An old WAL file next to the copy damages it.
+  [`switch_off_restored_accounts`](#accounts-after-a-restore), execute `DELETE FROM cast_conversionjob`, and start the service again. The orders in that table are
+  those of the site at the time of the copy; the photos are ordered again when somebody opens their page (a minute after the last order at the earliest). A video that was waiting then is not: visitors
+  get it as it was uploaded, and its page in the CMS says "waiting" until somebody cancels the conversion there and starts it again. An old WAL file next to the copy damages it.
 - **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
   imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database

@@ -114,3 +114,14 @@ def test_access_to_voxhelm():
     assert "CAST_VOXHELM_API_KEY may only" in done.stderr and "sec" not in done.stderr.replace("CAST_", "")
     for name in ("TRANSCRIPTS_PER_DAY", "TRANSCRIPT_HOURS_PER_DAY", "TRANSCRIPT_MAX_HOURS"):
         assert "have no 0" in run("", **REQUIRED, **{name: "0"}).stderr
+
+
+def test_access_to_mediahelm():
+    code = "[settings.CAST_RENDITION_TASK_BACKEND, settings.CAST_MEDIAHELM_API_KEY]"
+    access = {"CAST_MEDIAHELM_API_BASE": "https://mediahelm.example.com", "CAST_MEDIAHELM_API_KEY": "group.id.secret"}
+    check = "from django.core.management import call_command; call_command('check')"
+    assert value(code) == ["default", ""]
+    assert value(code, **access) == ["cast_conversions", "group.id.secret"]
+    assert run(check, **REQUIRED, **access).returncode == 0
+    half = run(check, **REQUIRED, **access | {"CAST_MEDIAHELM_API_KEY": ""})
+    assert "only work together" in half.stderr

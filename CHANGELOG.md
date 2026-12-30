@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- With access to a Mediahelm (`CAST_MEDIAHELM_API_BASE`, `CAST_MEDIAHELM_API_KEY`) another machine makes the sizes of the photos and converts the videos,
+  no longer the process that answers the visitors. The new command `run_conversions` sends and fetches the files; call it as soon as a site has something to do.
+  Without the two variables everything stays as it was. The originals of all photos and videos leave the server for it, also those of drafts and private sites. After a restore
+  empty `cast_conversionjob` before the site answers again. No `migrate`, no `collectstatic`. The question whether `run_transcripts` has something to do now
+  has to name its queue, because there are two. To go back, take the variables away, or change the code: databases stay as they are. With a server that still asks the
+  old question, execute `DELETE FROM django_tasks_database_dbtaskresult WHERE backend_name = 'cast_conversions'`. See "Photos and videos" in `docs/deployment.md`.
 - django-cast of 2026-12-30, afternoon: 30 photos with 12 megapixels in **Post photos** no longer bring a site to the end of its memory. A
   process scales one photo at a time. With a limit of 768 MB this needs `MALLOC_MMAP_THRESHOLD_=131072` in the environment of the process as
   well, see "Memory for photos" in `docs/deployment.md`. In Safari on a computer a click on "Publish" is no longer lost while photos are uploading. No

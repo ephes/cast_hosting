@@ -327,11 +327,20 @@ if min(TRANSCRIPTS_PER_DAY, TRANSCRIPT_HOURS_PER_DAY, TRANSCRIPT_MAX_HOURS) <= 0
         "The limits TRANSCRIPTS_PER_DAY, TRANSCRIPT_HOURS_PER_DAY and TRANSCRIPT_MAX_HOURS have no 0."
     )
 
-# A click only writes a line into the database; manage.py run_transcripts does the work.
+# PHOTOS AND VIDEOS
+# ----------------------------------------------------------------------------
+# With an address and a key of Mediahelm, that service makes the sizes of the photos and converts the videos. Without
+# them the site scales photos itself, and videos stay as they were uploaded.
+CAST_MEDIAHELM_API_BASE = env("CAST_MEDIAHELM_API_BASE", default="").strip()
+CAST_MEDIAHELM_API_KEY = env("CAST_MEDIAHELM_API_KEY", default="").strip()
+
+# A click only writes a line into the database; manage.py run_transcripts and run_conversions do the work.
 TASKS = {
     "default": {"BACKEND": "django_tasks.backends.immediate.ImmediateBackend"},
     "cast_transcripts": {"BACKEND": "django_tasks_db.DatabaseBackend"},
+    "cast_conversions": {"BACKEND": "django_tasks_db.DatabaseBackend"},
 }
+CAST_RENDITION_TASK_BACKEND = "cast_conversions" if CAST_MEDIAHELM_API_BASE and CAST_MEDIAHELM_API_KEY else "default"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (

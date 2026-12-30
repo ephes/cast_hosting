@@ -159,3 +159,8 @@ def test_other_differences_are_refused(run, values, setting):
 def test_a_site_may_have_transcripts_when_the_template_has_none(run):
     done = run(CAST_VOXHELM_API_BASE="https://voxhelm.example", CAST_VOXHELM_API_KEY="secret", TRANSCRIPTS_PER_DAY="2")
     assert done.returncode == 0, done.stderr
+
+
+def test_a_site_may_have_mediahelm_when_the_template_has_none(run):
+    done = run(CAST_MEDIAHELM_API_BASE="https://mediahelm.example", CAST_MEDIAHELM_API_KEY="secret")
+    assert done.returncode == 0, done.stderr

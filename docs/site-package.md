@@ -104,7 +104,7 @@ page, in drafts and in each earlier version. Since the target is empty, nothing 
 | sessions, unsaved forms, temporary uploads | everybody signs in again |
 | jobs of the transcription service, and how many there were | finished transcripts are there; one that was in progress has to be started again |
 | tables for galleries that django-cast no longer reads (`cast.gallery`) | not needed: the pages hold their galleries, `cast.post_gallery_images` their images |
-| converted videos, and open orders at a service that converts images and videos | the sites convert none; the uploaded files are there |
+| converted videos, and open orders at a service that converts images and videos | the uploaded files are there. A site with [Mediahelm](deployment.md#photos-and-videos) shows videos as they were uploaded until somebody converts them on their page in the CMS |
 | what the page "Post photos" remembers for a week so that a repeated upload stores nothing twice | not needed |
 | sizes of images made for the pages, cached embeds | the import makes the sizes for all posts at its end, the rest is made when it is needed |
 | search index, index of references | built again by the import |
