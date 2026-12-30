@@ -38,7 +38,7 @@ PACKED = tuple(
         "templatebasedirectory transcript transcriptglossaryterm transcriptspeakermapping video voxhelmsettings",
         "cast_comments": "commentauthormeta",
         "django_comments": "comment commentflag",
-        "hosting": "footerpage",
+        "hosting": "footerpage siteaccess",
         "taggit": "tag taggeditem",
         "threadedcomments": "threadedcomment",
         "wagtailcore": "collection collectionviewrestriction collectionviewrestriction_groups comment commentreply "
@@ -65,8 +65,16 @@ LEFT_OUT = {
     "cast.transcriptgeneration",
     # converted videos: the uploaded files are in the package, and the sites convert none
     "cast.videorendition",
+    # what the page for posting photos has already got, for a week
+    "cast.uploadreceipt",
+    # open orders at a service that converts images and videos, which the sites do not use
+    "cast.conversionjob",
     "django_tasks_database.dbtaskresult",
     "hosting.transcriptjob",
+    # who may see a private site: the people get a new link
+    "hosting.guest",
+    "hosting.device",
+    "hosting.guestlink",
     # Unused since django-cast's migration 0106, which copied them to cast.post_gallery_images
     "cast.gallery",
     "cast.gallery_images",
@@ -82,6 +90,7 @@ OF_THE_SERVER = {"contenttypes.contenttype", "auth.permission", "sites.site"}
 
 SECRET_FIELDS = {
     ("auth.user", "password"),
+    ("hosting.siteaccess", "knock_key"),
     ("cast.voxhelmsettings", "api_token"),
     ("wagtailcore.pageviewrestriction", "password"),
     ("wagtailcore.collectionviewrestriction", "password"),
@@ -167,6 +176,10 @@ TEXTS = {
         "Das Paket nutzt das Theme „{theme}“, das es auf dieser Seite nicht gibt. Bitte wähle auf der alten Seite ein "
         "anderes und mache einen neuen Export, oder schreib uns.",
     ),
+    "private": (
+        "The package is from a private site. This one keeps its pictures where everybody can load them.",
+        "Das Paket stammt von einer privaten Seite. Diese hier legt ihre Bilder dort ab, wo sie jeder laden kann.",
+    ),
     # results
     "exported": ("The package is ready.", "Das Paket ist fertig."),
     "imported": ("The site is here.", "Die Seite ist da."),
@@ -197,6 +210,10 @@ TEXTS = {
     "closed": (
         "Pages or collections with a password: {count}. They stay closed until you set a new one.",
         "Seiten oder Sammlungen mit Passwort: {count}. Sie bleiben geschlossen, bis du ein neues setzt.",
+    ),
+    "guests": (
+        "The site is private. The people whom you let in on the old site need your new link.",
+        "Die Seite ist privat. Wen du auf der alten Seite hereingelassen hast, der braucht deinen neuen Link.",
     ),
     "newsletter": (
         "The newsletter is switched off. Switch it on when the old site no longer sends.",

@@ -265,7 +265,8 @@ def test_menu_shows_what_an_episode_needs_and_keeps_the_rest(editor):
     request = editor.get("/cms/").wsgi_request
     before = [item.name for item in admin_menu.registered_menu_items if item.is_shown(request)]
     items = {item.name: item for item in admin_menu.menu_items_for_request(request)}
-    assert set(items) == {"explorer", "images", "audio", "settings", "more"}
+    assert set(items) == {"explorer", "photos", "images", "audio", "settings", "more"}
+    assert editor.get(items["photos"].url).status_code == 200
     more = [item.name for item in items["more"].menu.menu_items_for_request(request)]
     assert {"transcript", "snippets", "reports", "help", "contributors"} <= set(more)
     assert sorted(before) == sorted([*items.keys() - {"more"}, *more])

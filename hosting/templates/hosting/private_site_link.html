@@ -1,0 +1,13 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n private_site %}
+{% block titletag %}{% blocktranslate with name=guest.name %}Personal link for {{ name }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+  {% blocktranslate with name=guest.name asvar title %}Personal link for {{ name }}{% endblocktranslate %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="link" only %}
+  <div class="nice-padding" style="max-width: 50rem; font-size: 1rem; line-height: 1.5">
+    <p>{% blocktranslate with name=guest.name %}Send this link only to {{ name }}. Whoever opens it first is let in. It works once and for one week; <b>it is shown only now.</b>{% endblocktranslate %}</p>
+    {% share_link name=guest.name link=link %}
+    <p>{% translate "An earlier personal link of this person no longer works." %}</p>
+    <a class="button button-secondary" href="{% url "private_site" %}">{% translate "Back" context "private site" %}</a>
+  </div>
+{% endblock %}

@@ -17,6 +17,7 @@ Authorization: Token wagtail_…
 - It belongs to an account of the site, whose rights apply as well. If the account is switched off, the access does not work.
 - It has the scope `write`, never `publish` or `delete`. What is online or planned stays as it is, also when a draft shares its audio.
 - The customer can revoke it at any time. There is no expiry.
+- It works on a [private site](deployment.md#a-private-site) too.
 
 | Answer | Meaning |
 |---|---|

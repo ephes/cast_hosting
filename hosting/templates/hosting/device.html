@@ -1,0 +1,1 @@
+{% load i18n %}{{ device.kind|default:_("Unknown device") }}, {% blocktranslate with date=device.seen_at|date:"SHORT_DATE_FORMAT" %}last here on {{ date }}{% endblocktranslate %}

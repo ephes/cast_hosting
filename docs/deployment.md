@@ -112,7 +112,7 @@ prints the feeds that everybody can read as one line of JSON, for a management s
 ```
 
 `kind` is `podcast` or `blog`; a site can have several of both, or none. The first of the `feeds` is the one for podcast directories. The list is
-empty as long as the podcast has no published episode with an audio. What is offline or closed is missing.
+empty as long as the podcast has no published episode with an audio, and for a [private site](#a-private-site). What is offline or closed is missing.
 
 ## Move a podcast here
 
@@ -274,7 +274,7 @@ With SQLite every worker or thread keeps its database connection open, so their 
 to be fixed, as in the command above. An ASGI server or one that starts threads on demand
 would open more and more connections.
 
-With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`.
+With https the session and CSRF cookies are named `__Host-sessionid` and `__Host-csrftoken`, the one of a guest of a private site `__Host-guest`.
 Browsers take such a name only from the host itself, so sites below one common domain cannot
 plant cookies for each other. After the change from the earlier names everybody signs in once
 more.
@@ -308,6 +308,64 @@ passed, so a run that was missed is made up for by the next one. It may run whil
 episode then shows the planned date and time, on the site and in the feed, unless somebody chose another
 date for it. Drafts from before django-cast's migration `0105` keep the date they have: after that update
 look at the date of those that are planned already.
+
+## A private site
+
+A family blog, for example. Under **Settings → Private site** the customer closes the site for everybody whom they have not let in
+(`hosting/private_site.py`, `hosting/guests.py`). It is off at first, nothing has to be set up on the server, and a site that never uses
+it works as before, with one more query for each request.
+
+- **The link for the family** is any address of the site with `?invite=<key>`. Whoever opens it enters a name and knocks; it allows
+  nothing else. The page waits and goes on by itself when an editor has said yes. At most 20 can wait, and who was not answered
+  within 30 days has to knock again. A new link ends the old one.
+- **A device** that is let in gets a cookie with a random key for one year, which begins again with every visit. The database has only the
+  hash. Removing a device or a person works with the next request, for files too.
+- **Who is it?** Whoever knocks with the name of somebody on the list is probably that person with another device, so this person is chosen already. If several
+  people have the name, the editors have to choose; the list then says which device each of them used last, and when. Names can be changed.
+- **A personal link** (`/welcome/<key>/`) lets one person in without waiting, once and within a week. Only its button uses it up, because chats and mail
+  programs open links on their own.
+- **Editors** come in with their login for the CMS. The login page, the [login without a password](#login-without-a-password), and
+  `/health/` answer everybody, so nobody can lock themselves out. Other accounts than superusers need the permission "Can change private
+  site" to let people in.
+- **Programs** with an access of their own still reach the editor API, and nothing else.
+
+Everybody else gets the same page with status 403 for every address, whether there is something or not: pages, search, feeds, APIs, media,
+documents, error pages. It says nothing about the site, so chats and search engines have nothing to show. Podcast apps get nothing either: a podcast
+for the public cannot be private, and `feed_addresses` prints an empty list. Links in newsletters lead to the closed door, also those to unsubscribe:
+switch the newsletter off first.
+
+The door stands in front of the cache for guests. On a private site nothing comes out of the cache or gets into it, and all answers have
+`Cache-Control: private` and `X-Robots-Tag: noindex`. Browsers may keep pictures but ask each time. The reverse proxy must not keep answers
+against these headers. Its log has the personal links; they are used up or end after a week.
+
+It needs `MEDIA_STORAGE=local`: everybody can load a file in a bucket who knows its address, so the CMS does not offer the switch there. What was
+public before may have been stored by others. No mail tells the editors that somebody is knocking; the start page and the menu of the CMS do.
+
+A check from outside must ask for `/health/`, because `/` answers 403.
+
+**Going back to an earlier version opens every private site**, because that version knows no door. Take such a site offline first, or close it
+in the reverse proxy. `migrate hosting 0002` deletes the switch, the people and their devices.
+
+### A private site after a restore
+
+A copy brings back what has changed since it was made: devices that were removed, personal links that were used, the link for the family from
+before, and the switch, which may still say that the site is public. So call this after `migrate` and **before the site answers again**:
+
+```shell
+.venv/bin/python manage.py close_restored_site             # what the copy says decides
+.venv/bin/python manage.py close_restored_site --private   # the site was private at last, whatever the copy says
+```
+
+- **The site was private in the copy, or had been before:** the command closes it, removes all devices, those that wait and all personal links, and makes
+  a new link for the family. The people stay as names, also those who were removed after the copy. The editors come in with their login, send the new link and let everybody in
+  once more, or open the site again if it was open to everybody at last.
+- **It was never private in the copy:** nothing changes, and a podcast for the public stays online. The copy cannot know that the site was closed
+  after it was made. If the present database is still there, look before you replace it: with a row in `hosting_siteaccess` whose `private` is true, call the command
+  with `--private`. If it is lost, ask the owner.
+
+It says in two lines what it did, without the new link, and can run as often as you like. Each time everybody has to knock again, so it does not belong into
+an update. If it fails, the exit code is not 0: then do not start the site. The same holds for a copy under another address, whose personal links would work too.
+The logins of editors and the [access for programs](#access-for-programs) are not its business.
 
 ## Transcripts
 
@@ -383,8 +441,8 @@ a site with a PostgreSQL database needs a process of its own.
 - **New address or language:** change the variable, run `setup_instance` again with the same
   arguments, restart.
 - **Restore:** stop the service and any running `import_feed`, delete `db.sqlite3-wal` and
-  `db.sqlite3-shm`, put the copy in place and start the service again. An old WAL file next
-  to the copy damages it.
+  `db.sqlite3-shm`, put the copy in place, run `migrate` and [`close_restored_site`](#a-private-site-after-a-restore), and
+  start the service again. An old WAL file next to the copy damages it.
 - **Backup:** `DATA_DIR` without `cache`, `tmp` and `import.tmp`. The last two have the unfinished files of exports and
   imports, and one that grows while it is copied can spoil the backup. Copy a running SQLite database with
   `sqlite3 db.sqlite3 ".backup copy.sqlite3"`, not as a file. A PostgreSQL database

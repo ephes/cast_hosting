@@ -2,16 +2,37 @@
 
 ## Unreleased
 
+- A site can be private, for a family blog. Under "Settings → Private site" the customer closes it: nobody gets anything any more, no
+  page, picture, feed or title, except for the editors and the people they let in. These need no account and no password. They open
+  a link from the family group, enter their name and knock; one yes, and their device is known for a year from its last visit. People and devices can
+  be removed one by one, with effect at once, and people can get another name. If several people have the name of somebody who knocks,
+  nobody is chosen in advance, and the device and the last visit of each tell them apart. A personal link lets somebody in without knocking, once and within a week; a newer one
+  ends it, also when both are used at the same moment. Off at first; a
+  public site works as before. Needs `migrate` (`hosting.0003`) and `collectstatic`. A private site stays private in a package of
+  `export_site`; its guests, their devices and links are not in it. `import_site`, also with `--check`,
+  refuses a site that already has some (`not_new`), because it would remove them. Older versions refuse packages of this one. Not with
+  `MEDIA_STORAGE=s3`. **An earlier version shows a private site to everybody**: take it offline before going back. See "A private site" in `docs/deployment.md`.
+- After a restore the new command `close_restored_site` closes a site that was private, removes all devices and personal links and makes a new
+  link for the family, because the copy brings back what was removed since. Call it after `migrate` and before the site answers again;
+  sites that were never private stay as they are. See "A private site after a restore" in `docs/deployment.md`.
+- **Post photos** in the menu of the CMS makes a post of many photos at once, in a few taps on a phone, and galleries in the editor
+  take several photos at once. django-cast of 2026-12-30: needs `migrate` (`cast.0111` to `cast.0114`) and `collectstatic`. Before
+  going back to an earlier version run `migrate cast 0110` with this one: the earlier one cannot read the table of converted videos
+  otherwise. Nothing of what the page remembers about uploads is in the package of `export_site`.
+- Converted videos follow the pages with the video, like the uploaded files; without this those of drafts and of pages behind a
+  login would be public. The sites still convert none. A picture whose upload in the CMS is not finished has no address any more. A
+  test finds new kinds of files after an update of django-cast or Wagtail.
 - **Programs have to say which recording a transcript belongs to**: `audio` and `base_files_revision`, the `id` and the new
   `files_revision` of the audio from the answers of the API. If the episode has another recording by then, the answer is `409`
   `audio_changed`. Before, a request that was sent twice, or one that arrived while somebody chose another audio, put the transcript
-  at the wrong recording. Chapters can be sent with `base_files_revision` too. See `docs/programs.md`. No migration.
+  at the wrong recording. Chapters can be sent with `base_files_revision` too. See `docs/programs.md`.
+- When the audio of an episode is replaced, the CMS says that the finished transcript and the chapters were made from the recording before, and
+  asks whether to make or upload new ones or to keep them. Visitors get them as before until then. Nothing that is there already is marked.
 - A transcript that is being generated stays ended when somebody replaces the audio while `run_transcripts` waits for
   Voxhelm. The late answer brought the order back, and the words of the old recording ended up at the new one.
 - `run_transcripts` hands over one new job at most, as the limit for the whole server assumes. A job whose answer got lost counts at once, keeps
   its place and is asked for first, also with `--no-new`. No migration.
 - `import_site`, also with `--check`, refuses a site with an access for programs (`not_new`). It deleted the access without a word.
-- django-cast comes from the branch `pdcst-stand-1230`: the version of 2026-12-29, evening, with these corrections alone.
 - Programs can write drafts. Under "Settings → Access for programs" the customer creates an access for each program, sees when it
   was used last and revokes it. The key is shown once and stored only as a hash. It works for `/api/editor/` alone, with the
   rights of its account at most, and never publishes, plans or deletes or changes what is online or planned. Audio,

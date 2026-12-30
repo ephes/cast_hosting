@@ -34,11 +34,13 @@ from django.core.files.storage import Storage, default_storage
 from django.core.management import CommandError, call_command
 from django.db import migrations
 from django.db.models import CASCADE, CharField, ForeignKey
+from django.utils import timezone
 from wagtail.models import APIToken, Collection, ModelLogEntry, Page, PageViewRestriction, Site
 from wagtail.users.models import UserProfile
 
 import hosting
 from hosting import package_format, site_export, site_import
+from hosting.models import MONTH, Device, Guest, GuestLink, SiteAccess
 from hosting.package_format import LEFT_OUT, OF_THE_SERVER, PACKED, TEXTS, PackageError, packed_models
 from hosting.site_export import export_site
 from hosting.site_import import check_package, import_site
@@ -912,6 +914,96 @@ def test_an_access_for_programs_is_not_taken_away(package, the_site):
     token.revoke()
     put(package)
     assert Episode.objects.count() == 3
+
+
+# A PRIVATE SITE
+# ----------------------------------------------------------------------------
+@pytest.fixture
+def private_package(package, tmp_path) -> Path:
+    changed = Changed(package)
+    changed.rows("hosting.siteaccess", lambda rows: rows[0].update(private=True))
+    changed.write(tmp_path / "private.zip")
+    return tmp_path / "private.zip"
+
+
+def test_a_private_site_stays_private(private_package, the_site, monkeypatch):
+    store, seen = site_import._store_files, []
+
+    def look_while_storing(*args):
+        store(*args)
+        seen.append(guest_of(ADDRESS).get("/media/cast_audio/folge-1.mp3").status_code)
+
+    monkeypatch.setattr(site_import, "_store_files", look_while_storing)
+    notes = put(private_package)
+    assert any(note["en"].startswith("The site is private.") for note in notes)
+    assert seen == [403]  # also while no row knows yet whose file it is
+    guest = guest_of(ADDRESS)
+    for address in ("/", "/show/folge-eins/", "/media/cast_audio/folge-1.mp3", "/show/feed/podcast/mp3/rss.xml"):
+        assert guest.get(address).status_code == 403
+    access = SiteAccess.current()
+    assert len(access.knock_key) == 32
+    assert guest.get(f"/?invite={access.knock_key}").status_code == 200
+    assert not Guest.objects.exists() and not Device.objects.exists()
+
+
+def test_a_failed_import_opens_the_door_again(private_package, the_site, monkeypatch):
+    before = the_site()
+    monkeypatch.setattr(site_import, "call_command", lambda *_, **__: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        put(private_package)
+    assert the_site() == before
+
+
+def test_a_site_that_is_closed_before_the_import_does_not_open(package, the_site):
+    SiteAccess.switch(private=True)
+    put(package)
+    assert SiteAccess.current().private and len(SiteAccess.current().knock_key) == 32
+
+
+def let_grandma_in() -> None:
+    Device.objects.create(guest=Guest.objects.create(name="Oma"), name="Oma", key_hash="x")
+
+
+def make_a_personal_link() -> None:
+    GuestLink.objects.create(guest=Guest.objects.create(name="Oma"), key_hash="x")
+
+
+def knock() -> None:
+    Device.objects.create(name="Oma", key_hash="x")
+
+
+@pytest.mark.parametrize("change", [let_grandma_in, make_a_personal_link, knock])
+def test_people_who_are_already_let_in_are_not_lost(change, package, the_site):
+    """They are in no package, so the import would remove them and say nothing."""
+    SiteAccess.switch(private=True)
+    change()
+
+    def people() -> list[object]:
+        return [list(model.objects.values()) for model in (Guest, Device, GuestLink)]
+
+    before = the_site(), people()
+    with pytest.raises(PackageError) as error:
+        check_package(package, lambda *_: None, full_speed=True)
+    assert error.value.code == "not_new"
+    refused_as(package, "not_new")
+    assert (the_site(), people()) == before
+
+
+def test_a_forgotten_knock_does_not_stop_an_import(package, the_site):
+    """The CMS no longer shows it, so nobody could remove it."""
+    SiteAccess.switch(private=True)
+    Device.objects.create(name="Oma", key_hash="x", seen_at=timezone.now() - MONTH)
+    check_package(package, lambda *_: None, full_speed=True)
+    put(package)
+    assert SiteAccess.current().private
+
+
+def test_no_private_site_with_its_files_in_a_bucket(private_package, the_site, settings):
+    settings.MEDIA_STORAGE = "s3"
+    for take in (put, lambda path: check_package(path, lambda *_: None)):
+        with pytest.raises(PackageError) as error:
+            take(private_package)
+        assert error.value.code == "private"
 
 
 def test_files_that_are_already_there_stay(package, the_site):

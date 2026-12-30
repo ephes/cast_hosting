@@ -12,6 +12,12 @@ from .old_host import NEW_FEED, OLD_FEED, Internet, item, rss
 PASSWORD = "only-for-this-test-run"
 
 
+@pytest.fixture(autouse=True)
+def upload_locks(settings, tmp_path):
+    """The lock file of an upload stays, and another test would find it in the directory that all of them share."""
+    settings.CAST_MEDIA_UPLOAD_LOCK_DIR = str(tmp_path / "upload-locks")
+
+
 @pytest.fixture
 def setup_instance(db, monkeypatch):
     """Run the command as a deploy does and return its output."""
