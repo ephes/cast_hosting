@@ -34,6 +34,7 @@
   at the wrong recording. Chapters can be sent with `base_files_revision` too. See `docs/programs.md`.
 - When the audio of an episode is replaced, the CMS says that the finished transcript and the chapters were made from the recording before, and
   asks whether to make or upload new ones or to keep them. Visitors get them as before until then. Nothing that is there already is marked.
+  Programs see it in `chaptermarks_outdated_since`, `transcript_outdated_since` and `outdated_since`, see `docs/programs.md`.
 - A transcript that is being generated stays ended when somebody replaces the audio while `run_transcripts` waits for
   Voxhelm. The late answer brought the order back, and the words of the old recording ended up at the new one.
 - `run_transcripts` hands over one new job at most, as the limit for the whole server assumes. A job whose answer got lost counts at once, keeps

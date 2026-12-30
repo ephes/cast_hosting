@@ -74,6 +74,17 @@ its words and times fit no longer. So a program says from which recording it mad
 - **A transcript** needs both, as `audio` and `base_files_revision`. Without them the answer is `400`.
 - **Chapters that you send later** get `base_files_revision` too:
   `curl -X PATCH -H "$AUTH" -F "chaptermarks=<chapters.txt" -F base_files_revision=5e884898da280471… $SITE/api/editor/media/audios/7/`
+- **When somebody replaces the file of an audio** that has chapters or a transcript already, the site keeps them, still shows them to visitors and
+  asks the editors. Three fields tell a program since when they may not fit any longer, with the time of the replacement; `null` means that they fit:
+
+  | Field | In the answers of | Says it about |
+  |---|---|---|
+  | `chaptermarks_outdated_since` | `/api/editor/media/audios/` and `…/audios/7/` | the chapters of this audio |
+  | `transcript_outdated_since` | the same | the transcript of this audio; also `null` when it has none |
+  | `outdated_since`, within `transcript` | `/api/editor/episodes/31/transcript/` | the transcript of the episode's audio |
+
+  Send chapters or a transcript made from the recording that is there now, even if they are the same as before: then the field is `null` again. Another
+  format next to the first file is no replacement.
 - **If the answer gets lost**, send the same request again. It is stored once: `"changed": false` says that it was already there.
 - **After `409` `audio_changed`** make the transcript or the chapters again from the recording that is there now, or ask a person.
   Never fetch the new values only to send the old transcript with them: that puts it at the wrong recording.
